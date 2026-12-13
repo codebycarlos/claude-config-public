@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "description": "Open diffs and files in Zed: the open-in-zed skill and the open-zed-diff tool that builds the trees a git range needs",
   "author": {
-    "name": "claude-config"
+    "name": "claude-config-public"
   },
   "userConfig": {
     "watch": {

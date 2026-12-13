@@ -31,7 +31,7 @@ export const register: Register = on => {
 async function drift($: any): Promise<string | undefined> {
   const home: string = (await $.env.get('HOME')) ?? ''
   if (!home) return undefined
-  const repo = `${home}/Code/claude-config`
+  const repo = `${home}/Code/claude-config-public`
   const live = `${home}/.claude`
   const priv = `${home}/Code/claude-config-private`
   if (!(await $.fs.exists(`${repo}/.git`))) return undefined

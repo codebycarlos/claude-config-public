@@ -28,22 +28,22 @@
     "typescript-lsp@claude-plugins-official": true,
     "cc-plugin-you-should-know@builtin": true,
     "swift-lsp@claude-plugins-official": true,
-    "open-diffs-in-zed@claude-config": true,
-    "quiet-transcript-display@claude-config": true,
-    "wrap-typescript-language-server@claude-config": true,
-    "fix-chrome-extension-connection@claude-config": true,
-    "maintain-agent-config@claude-config": true,
-    "design-ui-mockups@claude-config": true,
-    "check-writing-rules@claude-config": true,
-    "guard-github-commands@claude-config": true,
-    "add-local-instructions@claude-config": true,
-    "rules-matcher@claude-config": true
+    "open-diffs-in-zed@claude-config-public": true,
+    "quiet-transcript-display@claude-config-public": true,
+    "wrap-typescript-language-server@claude-config-public": true,
+    "fix-chrome-extension-connection@claude-config-public": true,
+    "maintain-agent-config@claude-config-public": true,
+    "design-ui-mockups@claude-config-public": true,
+    "check-writing-rules@claude-config-public": true,
+    "guard-github-commands@claude-config-public": true,
+    "add-local-instructions@claude-config-public": true,
+    "rules-matcher@claude-config-public": true
   },
   "extraKnownMarketplaces": {
-    "claude-config": {
+    "claude-config-public": {
       "source": {
         "source": "directory",
-        "path": "$HOME/Code/claude-config/plugins"
+        "path": "$HOME/Code/claude-config-public/plugins"
       }
     },
     "claude-config-private": {

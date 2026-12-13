@@ -4,6 +4,6 @@
   "description": "GitHub guards: Bash command guards and rewrites, push, merge and PR-text guards and the stranded-work check",
   "dependencies": ["check-writing-rules"],
   "author": {
-    "name": "claude-config"
+    "name": "claude-config-public"
   }
 }

@@ -3,7 +3,7 @@ import { appHookMarkers, appPluginKeys, comparable } from './logic'
 
 const HOME = '/home/x'
 const files: Record<string, string> = {
-  [`${HOME}/Code/claude-config/WRITING.md`]: 'new rule',
+  [`${HOME}/Code/claude-config-public/WRITING.md`]: 'new rule',
   [`${HOME}/.claude/WRITING.md`]: 'old rule',
 }
 

@@ -3,6 +3,6 @@
   "version": "1.0.0",
   "description": "Quiet transcript display: hides routine tool rows so the transcript shows what matters",
   "author": {
-    "name": "claude-config"
+    "name": "claude-config-public"
   }
 }

@@ -14,7 +14,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from app_hooks import without_app_hooks, without_app_plugins  # noqa: E402
 
-REPO = Path.home() / "Code" / "claude-config"
+REPO = Path.home() / "Code" / "claude-config-public"
 LIVE = Path.home() / ".claude"
 
 # Files whose contents change how Claude behaves. A stale copy of any of these

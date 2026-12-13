@@ -3,7 +3,7 @@
   "version": "0.2.7",
   "description": "Adds your own instructions to a skill or agent in a shared plugin, for you or for one repo, without forking the plugin.",
   "author": {
-    "name": "claude-config"
+    "name": "claude-config-public"
   },
   "keywords": [
     "skills",

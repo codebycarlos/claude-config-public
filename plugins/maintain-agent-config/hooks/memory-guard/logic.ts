@@ -6,7 +6,7 @@ const TELLS: [RegExp, string][] = [
   [/\*\*How to apply:\*\*/, 'it has a How to apply line, which is a standing instruction'],
   [/\b(?:always|never|must|every time|from now on|by default)\b/i, 'it says always, never or must'],
   [
-    /(?:^|\s)(?:~\/\.claude\/|~\/Code\/claude-config|AGENTS\.md|SKILL\.md|(?:skills|hooks|scripts|plugins|lib)\/[\w.-]+)/,
+    /(?:^|\s)(?:~\/\.claude\/|~\/Code\/claude-config-public|AGENTS\.md|SKILL\.md|(?:skills|hooks|scripts|plugins|lib)\/[\w.-]+)/,
     'it names a setup or repo file, where the rule belongs',
   ],
   [

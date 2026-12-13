@@ -122,7 +122,7 @@ export const register: Register = on => {
       const home = (await $.env.get('HOME')) ?? ''
       const cwd = await $.session.cwd()
       const configRepos: string[] = []
-      for (const name of ['claude-config', 'claude-config-private']) {
+      for (const name of ['claude-config-public', 'claude-config-private']) {
         const real = await realpath($, `${home}/Code/${name}`)
         if (real) {
           configRepos.push(real)

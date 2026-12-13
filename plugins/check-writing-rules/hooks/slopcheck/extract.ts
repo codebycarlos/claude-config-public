@@ -358,7 +358,7 @@ export const GH_PR_EDIT = /\bgh\s+pr\s+edit\s+(\d+)/
 export const GH_REPO_FLAG = /(?:-R|--repo)[\s=](\S+)/
 export const LONG_OVERRIDE = /(?:^|[\s;&|(])CLAUDE_ALLOW_LONG_EMISSION=1(?=\s)/
 export const SKIP_OVERRIDE = /(?:^|[\s;&|(])CLAUDE_SKIP_WRITING_CHECKS=1(?=\s)/
-export const SETUP_REPO = /(?:^|[\s/])claude-config(?:-private)?(?=\/|\s|$)/
+export const SETUP_REPO = /(?:^|[\s/])claude-config-public(?:-private)?(?=\/|\s|$)/
 export const HTML_TABLE = /<table\b.*?<\/table>/gis
 
 export function cdDirectory(command: string, io: Io) {

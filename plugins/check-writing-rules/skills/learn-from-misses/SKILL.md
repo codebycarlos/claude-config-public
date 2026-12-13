@@ -48,7 +48,7 @@ the miss unrepeatable is the rest, and it runs in the same turn rather than wait
      situation and the right call, so the judgement is available next time.
 
    Memory is the last home to reach for. It suits what is temporary, one-off or situational and
-   fits none of the claude-config homes: a fact, a judgement call, the state of an investigation.
+   fits none of the claude-config-public homes: a fact, a judgement call, the state of an investigation.
 
    Anything systematic and long-lived (a rule about how work is done, a procedure, an
    enforcement) belongs in an instruction file, a skill, a hook or slopcheck, and a memory

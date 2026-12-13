@@ -32,7 +32,7 @@ import app_hooks  # noqa: E402
 from settings_example import public_example
 
 HERE = Path(__file__).resolve().parents[3]
-DEFAULT_REPO = HERE if (HERE / ".git").exists() else Path.home() / "Code" / "claude-config"
+DEFAULT_REPO = HERE if (HERE / ".git").exists() else Path.home() / "Code" / "claude-config-public"
 
 IMPORT_SHIM = b"@AGENTS.md\n"
 VOLATILE_SETTINGS_KEYS = ("model", "effortLevel", "feedbackSurveyState")
@@ -93,7 +93,7 @@ class Ctx:
 
     def market_names(self):
         """Marketplace name for each repo root, from the private settings.json."""
-        names = {self.repo: "claude-config"}
+        names = {self.repo: "claude-config-public"}
         if self.private:
             names[self.private] = "claude-config-private"
         text = read_text(self.private / "settings.json") if self.private else None
@@ -1108,7 +1108,7 @@ def ancestor_node_modules(ctx):
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--config-dir", default="~/.claude")
-    ap.add_argument("--repo", default=str(DEFAULT_REPO), help="the public claude-config checkout")
+    ap.add_argument("--repo", default=str(DEFAULT_REPO), help="the public claude-config-public checkout")
     ap.add_argument("--private", help="the private half; defaults to the sibling claude-config-private")
     ap.add_argument("--account", help="the email the CLI should be signed in as")
     ap.add_argument("--only", nargs="*", choices=sorted({g for g, _t, _f in CHECKS}))
@@ -1117,7 +1117,7 @@ def main():
 
     ctx = Ctx(args)
     if not (ctx.repo / ".git").exists():
-        print(f"no claude-config repo at {ctx.repo}; pass --repo", file=sys.stderr)
+        print(f"no claude-config-public repo at {ctx.repo}; pass --repo", file=sys.stderr)
         return 2
 
     failed = skipped = 0

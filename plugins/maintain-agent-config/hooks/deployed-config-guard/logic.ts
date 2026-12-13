@@ -118,7 +118,7 @@ export function report(drift: string[]): string | undefined {
   if (more) lines += `\n  and ${more} more`
   return (
     'CONFIG OUT OF STEP: what Claude Code reads from ~/.claude does not match ' +
-    `the claude-config repo, so some rules may not be loaded.\n${lines}\n` +
-    '  Deploy with: python3 ~/Code/claude-config/plugins/maintain-agent-config/scripts/deploy-config.py'
+    `the claude-config-public repo, so some rules may not be loaded.\n${lines}\n` +
+    '  Deploy with: python3 ~/Code/claude-config-public/plugins/maintain-agent-config/scripts/deploy-config.py'
   )
 }

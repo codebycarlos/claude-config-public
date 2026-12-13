@@ -1,7 +1,7 @@
 import { expect, test } from 'claude-code/testing'
 import { arrange, HOME, type Host } from '../bash-command-common/testing'
 
-const CONFIG = `${HOME}/Code/claude-config`
+const CONFIG = `${HOME}/Code/claude-config-public`
 const APP = `${HOME}/Code/app`
 
 const world = (status: Record<string, string>): Host => ({
@@ -38,7 +38,7 @@ test('a config-repo file this session wrote and left dirty starts one follow-up 
   await new Promise(r => setTimeout(r, 50))
   expect(prompts.length).toBe(1)
   expect(prompts[0]).toContain('1 file this session changed is not committed:')
-  expect(prompts[0]).toContain('claude-config (main): plugins/x.ts')
+  expect(prompts[0]).toContain('claude-config-public (main): plugins/x.ts')
 })
 
 test('it fires once per author prompt, and again after the next one', async ($, on) => {

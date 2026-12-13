@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Check the doctor's skill description and name rules.
 
-Run with: python3 ~/Code/claude-config/plugins/maintain-agent-config/scripts/tests/test-doctor-names.py
+Run with: python3 ~/Code/claude-config-public/plugins/maintain-agent-config/scripts/tests/test-doctor-names.py
 """
 
 import importlib.util

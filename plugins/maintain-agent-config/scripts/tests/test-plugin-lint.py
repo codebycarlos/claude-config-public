@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Check the plugin lint: a command hook, an undeclared name, a declared name and the baseline.
 
-Run with: python3 ~/Code/claude-config/plugins/maintain-agent-config/scripts/tests/test-plugin-lint.py
+Run with: python3 ~/Code/claude-config-public/plugins/maintain-agent-config/scripts/tests/test-plugin-lint.py
 """
 
 import importlib.util

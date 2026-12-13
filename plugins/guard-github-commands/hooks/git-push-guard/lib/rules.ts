@@ -18,7 +18,7 @@ const MAX_NAMES = 25
 const MAX_STACKED = 10
 const MAX_PATHS = 400
 const MAX_SCANNED_COMMITS = 40
-const CONFIG_REPOS = ['claude-config', 'claude-config-private']
+const CONFIG_REPOS = ['claude-config-public', 'claude-config-private']
 const TRUNKS = ['main', 'master']
 const basenameOf = (path: string) => path.replace(/\/+$/, '').split('/').pop() ?? ''
 

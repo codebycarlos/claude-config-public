@@ -212,7 +212,7 @@ test('the leak check is silenced by its override', async ($, on) => {
 })
 
 test('the leak check skips the setup repos themselves', async ($, on) => {
-  const { bash } = arrange($, on, { proc: world({ ...leaking, 'rev-parse --show-toplevel': '/home/tester/Code/claude-config' }), cwd: ROOT, slop: () => ({ result: HIT }) })
+  const { bash } = arrange($, on, { proc: world({ ...leaking, 'rev-parse --show-toplevel': '/home/tester/Code/claude-config-public' }), cwd: ROOT, slop: () => ({ result: HIT }) })
   expect(verdict(await bash('git push origin feature'))).toBe('allow')
 })
 

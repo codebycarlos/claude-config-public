@@ -2,8 +2,8 @@
 
 from app_hooks import markers, owned, without_app_hooks, without_app_plugins
 
-PUBLIC_MARKETPLACES = ("claude-config", "claude-config-private")
-PUBLIC_PLUGIN_SOURCES = ("claude-config", "claude-plugins-official", "builtin")
+PUBLIC_MARKETPLACES = ("claude-config-public", "claude-config-private")
+PUBLIC_PLUGIN_SOURCES = ("claude-config-public", "claude-plugins-official", "builtin")
 
 
 def public_example(settings):

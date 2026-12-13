@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Check that the deploy writes settings.json after the hooks it names.
 
-Run with: python3 ~/Code/claude-config/plugins/maintain-agent-config/scripts/tests/test-deploy-order.py
+Run with: python3 ~/Code/claude-config-public/plugins/maintain-agent-config/scripts/tests/test-deploy-order.py
 """
 
 import importlib.util

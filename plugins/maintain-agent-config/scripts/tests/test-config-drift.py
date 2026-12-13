@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Check that the drift comparison strips only app-owned hooks.
 
-Run with: python3 ~/Code/claude-config/plugins/maintain-agent-config/scripts/tests/test-config-drift.py
+Run with: python3 ~/Code/claude-config-public/plugins/maintain-agent-config/scripts/tests/test-config-drift.py
 """
 
 import importlib.util

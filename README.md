@@ -1,4 +1,4 @@
-# claude-config
+# claude-config-public
 
 My Claude Code setup. Claude writes like a colleague, follows git and ticket conventions without
 reminders, and spends tokens where the work needs them.
