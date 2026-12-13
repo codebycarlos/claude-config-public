@@ -30,6 +30,7 @@
     "open-diffs-in-zed@claude-config": true,
     "quiet-transcript-display@claude-config": true,
     "wrap-typescript-language-server@claude-config": true,
+    "fix-chrome-extension-connection@claude-config": true,
     "maintain-agent-config@claude-config": true,
     "design-ui-mockups@claude-config": true,
     "check-writing-rules@claude-config": true,
