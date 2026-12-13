@@ -1,6 +1,6 @@
 {
   "name": "hide-routine-tool-rows",
-  "version": "1.0.4",
+  "version": "1.0.5",
   "description": "Quiet transcript display: folds each tool call to one dim line and hides tool output until expanded",
   "author": {
     "name": "claude-config-public"

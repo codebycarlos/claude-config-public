@@ -98,7 +98,7 @@ labels are registered with launchd.
    (adds text); a hook that mixes effects is split.
 
    A plugin name follows these rules, each with its reason:
-   - Verb and thing, as in `review-pull-requests`, so the name says what the plugin does and what it acts on.
+   - Verb and thing, as in `fix-chrome-extension-connection`, so the name says what the plugin does and what it acts on.
    - Name the system or product it touches, so two plugins that do the same job on different systems do not collide.
    - No generic word standing alone as the name or its subject (work, tools, dev, setup, ui, data, review, manage, share, helper, utils, files, documents). Such a word fits every plugin, so it routes none of them.
    - The plugin is the whole job and each skill is one step of it, so a skill name carries no plugin prefix.

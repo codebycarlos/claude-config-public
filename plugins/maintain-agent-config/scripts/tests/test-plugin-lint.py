@@ -146,6 +146,25 @@ with tempfile.TemporaryDirectory() as tmp:
     failures, _ = lint.lint(dirs + [base / "peer-market"], baseline, layers_path=layers)
     check("a sideways dependency fails", any(f.startswith("layer-outward: peer-one") for f in failures), True)
 
+    (base / "core-market" / "core-two" / "notes.py").write_text("see = 'top-one'\n")
+    failures, _ = lint.lint(dirs, baseline, layers_path=layers)
+    check("a plugin name pointing outward fails", any(f.startswith("layer-name: core-two -> top-one") for f in failures), True)
+    allow = base / "allow.json"
+    allow.write_text(json.dumps({"exempt_paths": [{"plugin": "core-two", "file": "notes.py", "reason": "test"}]}))
+    failures, _ = lint.lint(dirs, baseline, allow_path=allow, layers_path=layers)
+    check("an exemption does not hide an outward name", any(f.startswith("layer-name: core-two -> top-one") for f in failures), True)
+    (base / "core-market" / "core-two" / "notes.py").write_text("see = 'core-one'\n")
+    failures, _ = lint.lint(dirs, baseline, layers_path=layers)
+    check("a plugin name pointing inward passes", [f for f in failures if f.startswith("layer-name")], [])
+
+    (base / "core-market" / "core-two" / ".claude-plugin" / "plugin.json").write_text(json.dumps({"name": "core-two", "dependencies": ["top-one"]}))
+    failures, _ = lint.lint(dirs, baseline, layers_path=layers)
+    check("a bare dependency living elsewhere is flagged", any(f.startswith("layer-bare: core-two") for f in failures), True)
+    check("a bare dependency is rank-checked", any(f.startswith("layer-outward: core-two") and "top-one@top-market" in f for f in failures), True)
+    (base / "core-market" / "core-two" / ".claude-plugin" / "plugin.json").write_text(json.dumps({"name": "core-two", "dependencies": ["core-one"]}))
+    failures, _ = lint.lint(dirs, baseline, layers_path=layers)
+    check("a bare dependency in its own marketplace passes", [f for f in failures if f.startswith("layer-")], [])
+
     layers.write_text(json.dumps({"layers": {"core-market": 1}}))
     failures, _ = lint.lint(dirs, baseline, layers_path=layers)
     check("an unranked marketplace fails", any(f.startswith("layer-unranked: skin-one") for f in failures), True)

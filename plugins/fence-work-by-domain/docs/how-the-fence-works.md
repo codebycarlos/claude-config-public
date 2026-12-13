@@ -41,3 +41,14 @@ Every call that writes carries a warning saying the guard could not check it, wh
 A call that writes nothing still runs in each of these cases, because a read cannot cross a fence.
 
 When the guard itself throws, that one call is refused, and the reason tells the agent to carry on and list the call in its report. A crashed guard is not a prompt, so it stays a refusal.
+
+## The results
+
+| Session started in | A write to | Result |
+|---|---|---|
+| `~/Code/acme` | a file or repo `acme` owns | no warning |
+| `~/Code/acme` | a file or repo `zeta` owns | runs, with a warning |
+| `~/Code/acme` | a commit, pull request, branch or tag carrying a `zeta` term, aimed at a repo `zeta` does not own | the same |
+| a folder no domain owns | anything outside scratch | runs, with a warning, unless a declaration sets `deny_unowned_start` to `false` |
+
+When a declaration cannot be read, or no plugin declares a domain, every call that writes carries a warning saying the guard could not check it. A call that only reads carries none. A call another plugin issues through `$.tool.call` shows its issuer no warning, so a crossing one is refused.

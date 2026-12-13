@@ -2,6 +2,8 @@
 
 Folds every tool call in the transcript to one dim line and hides the output under it. Press ctrl+o to see a row in full.
 
+## What it adds
+
 | Before | After |
 |---|---|
 | A tool row with its output | `Read: src/app.ts` |
@@ -13,6 +15,10 @@ Folds every tool call in the transcript to one dim line and hides the output und
 /plugin install hide-routine-tool-rows --marketplace codebycarlos/claude-config-public
 ```
 
+## Try it
+
 Enable the plugin and it applies to every session. Disable it to get the normal display back.
 
-Details: [what it hides](docs/what-it-hides.md).
+## Guides
+
+- [What it hides](docs/what-it-hides.md): which rows fold and which stay.

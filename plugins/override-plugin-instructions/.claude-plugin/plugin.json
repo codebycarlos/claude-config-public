@@ -1,6 +1,6 @@
 {
   "name": "override-plugin-instructions",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "description": "Adds extra instructions to a skill or agent in another plugin, from your project, a local file or an overrides folder in a plugin, without forking it.",
   "author": {
     "name": "claude-config-public"

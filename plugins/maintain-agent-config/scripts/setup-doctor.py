@@ -24,6 +24,8 @@ import platform
 import re
 import shutil
 import subprocess
+import time
+from concurrent.futures import ThreadPoolExecutor
 import sys
 from pathlib import Path
 
@@ -700,6 +702,86 @@ def plugin_cache_current(ctx):
     return problems
 
 
+def _installed_entries(ctx):
+    text = read_text(ctx.config / "plugins" / "installed_plugins.json")
+    if text is None:
+        raise Skip("no installed_plugins.json in the config dir")
+    try:
+        return json.loads(text).get("plugins", {})
+    except ValueError:
+        raise Skip("installed_plugins.json does not parse")
+
+
+@check("hooks", "installed_plugins.json has no entry for a gone plugin or an old version")
+def installed_entries_current(ctx):
+    installed = _installed_entries(ctx)
+    markets = ctx.market_names()
+    ours = {markets.get(root) or marketplace_name(root, root.name): root for root in ctx.roots}
+    versions = {}
+    for root, name, plugin in ctx.plugin_dirs():
+        market = markets.get(root) or marketplace_name(root, root.name)
+        manifest = read_text(plugin / ".claude-plugin" / "plugin.json")
+        try:
+            versions[f"{name}@{market}"] = json.loads(manifest or "{}").get("version")
+        except ValueError:
+            versions[f"{name}@{market}"] = None
+    problems = []
+    for key, entries in sorted(installed.items()):
+        if key.rsplit("@", 1)[-1] not in ours:
+            continue
+        if key not in versions:
+            problems.append(f"{key} is installed and no plugin folder produces it: claude plugin uninstall {key}")
+            continue
+        for entry in entries:
+            if entry.get("version") != versions[key]:
+                where = entry.get("projectPath") or entry.get("scope")
+                problems.append(f"{key} {entry.get('version')} ({where}) is installed but the source is {versions[key]}: "
+                                f"claude plugin uninstall {key} --scope {entry.get('scope')}, then deploy")
+    return problems
+
+
+@check("hooks", "the plugin cache holds no folder for a plugin that is gone")
+def cache_folders_current(ctx):
+    cache = ctx.config / "plugins" / "cache"
+    if not cache.is_dir():
+        raise Skip("no plugin cache in the config dir")
+    markets = ctx.market_names()
+    names = {}
+    for root, name, _plugin in ctx.plugin_dirs():
+        names.setdefault(markets.get(root) or marketplace_name(root, root.name), set()).add(name)
+    problems = []
+    for market, current in sorted(names.items()):
+        for folder in sorted(p for p in (cache / market).glob("*") if p.is_dir() and p.name not in current):
+            problems.append(f"WARN {market}/{folder.name} has no plugin folder behind it: rm -r {folder}")
+    return problems
+
+
+@check("deploy", "no old copy of a file that moved into a plugin is left in the config dir")
+def moved_files_gone(ctx):
+    """WRITING.md, REMEMBERING.md and the like now load from their plugins; a copy in ~/.claude is never refreshed, so it goes stale."""
+    left = sorted(p for p in MOVED_PATHS if (ctx.config / p).is_file())
+    return [f"WARN {p} is an old copy no deploy refreshes: move it to {ctx.config}/backups" for p in left]
+
+
+@check("hooks", "both settings.json files enable the same plugins")
+def enabled_plugins_agree(ctx):
+    if not ctx.private:
+        raise Skip("no private half")
+    def enabled(path):
+        try:
+            return (json.loads(read_text(path) or "{}").get("enabledPlugins") or {})
+        except ValueError:
+            return None
+    live, repo = enabled(ctx.config / "settings.json"), enabled(ctx.private / "settings.json")
+    if live is None or repo is None:
+        return ["a settings.json does not parse"]
+    problems = []
+    for key in sorted(set(live) | set(repo)):
+        if live.get(key) != repo.get(key):
+            problems.append(f"{key}: live {live.get(key)}, personal repo {repo.get(key)}: make the repo copy the source, then run sync-settings")
+    return problems
+
+
 @check("hooks", "no installed plugin lacks a dependency it declares")
 def plugin_dependencies_met(ctx):
     try:
@@ -732,18 +814,20 @@ def plugin_validate(ctx):
         raise Skip("claude not on PATH")
     targets = [root / "plugins" for root in ctx.roots if (root / "plugins").is_dir()]
     targets += [plugin for _r, _n, plugin in ctx.plugin_dirs()]
-    problems = []
-    for target in targets:
+    def validate(target):
         try:
             result = subprocess.run(["claude", "plugin", "validate", str(target)],
                                     capture_output=True, text=True, timeout=120)
         except (OSError, subprocess.SubprocessError) as exc:
-            problems.append(f"{target.name}: {exc}")
-            continue
+            return f"{target.name}: {exc}"
         if result.returncode != 0:
             tail = [l for l in (result.stdout + result.stderr).strip().splitlines() if l.strip()][-3:]
-            problems.append(f"{target.parent.name}/{target.name}: " + " / ".join(tail))
-    return problems
+            return f"{target.parent.name}/{target.name}: " + " / ".join(tail)
+        return None
+
+    # One validate takes several seconds, so a sequential run over every plugin is what made the doctor slow.
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        return [p for p in pool.map(validate, targets) if p]
 
 
 # --- skill descriptions and names --------------------------------------------
@@ -908,7 +992,7 @@ def instruction_files_clean(ctx):
     script = slopcheck_path(ctx)
     problems = []
     for root in ctx.roots:
-        files = [root / p for p in git_lines(root, "ls-files", "*.md") if not p.startswith(("writing-samples/", "plugins/write-in-my-voice/writing-samples/"))]
+        files = [root / p for p in git_lines(root, "ls-files", "*.md") if "writing-samples/" not in p]
         if not files:
             continue
         try:
@@ -939,8 +1023,6 @@ NAME_EXEMPT = (
     "settings.json",
     "settings.example.json",
     "writing-samples/",
-    "plugins/write-in-my-voice/writing-samples/",
-    "plugins/write-in-my-voice/WRITING-SAMPLES.md",
     "slopcheck-sample",
 )
 
@@ -962,7 +1044,7 @@ def no_personal_name(ctx):
     problems = []
     for root in ctx.roots:
         for rel in git_lines(root, "ls-files"):
-            if rel.endswith(NAME_EXEMPT) or rel.startswith(NAME_EXEMPT) or is_noise(rel):
+            if rel.endswith(NAME_EXEMPT) or rel.startswith(NAME_EXEMPT) or "/writing-samples/" in rel or is_noise(rel):
                 continue
             try:
                 text = (root / rel).read_text(encoding="utf-8", errors="ignore")
@@ -1068,6 +1150,7 @@ def main():
     for group, title, fn in CHECKS:
         if args.only and group not in args.only:
             continue
+        started = time.monotonic()
         try:
             problems = fn(ctx)
             status = "ok"
@@ -1082,7 +1165,8 @@ def main():
         if group != current:
             print(f"\n{group}")
             current = group
-        print(f"  {status:4} {title}")
+        took = time.monotonic() - started
+        print(f"  {status:4} {title}" + (f"  ({took:.0f} s)" if took >= 5 else ""))
         for line in problems:
             print(f"       {line}")
 

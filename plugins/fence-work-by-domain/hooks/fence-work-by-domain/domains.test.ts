@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 import { SPEC } from './cases'
-import { discover, pick } from './domains'
+import { discover, pick, sharedProblem } from './domains'
 import type { Declaration } from './domains'
 import { HOME, ROOT, fixtureIo, withRoot } from './fixture'
 import { verdict } from './guard'
@@ -162,6 +162,29 @@ test('a shared declaration makes its neutral folders neutral for every domain', 
 test('a neutral folder from a shared declaration still warns on the domain terms', async () => {
   expect(await run([BARE, shared], 'acme', 'echo AC-12 >> @ROOT@/other/a'.replaceAll('@ROOT@', ROOT), 'acme')).toBe(true)
   expect(await run([BARE, shared], 'acme', 'echo hello >> @ROOT@/other/a'.replaceAll('@ROOT@', ROOT), 'acme')).toBe(false)
+})
+
+// The shape a personal layer ships: home-relative folders, repo globs and start folders, and nothing that owns anything.
+const CONFIG_SHARED = {
+  ...decl('config-shared', {
+    name: 'config-shared',
+    shared: true,
+    neutral_folders: ['~/.claude/settings.json', '~/.claude/plugins'],
+    neutral_repos: ['*/core-config'],
+    neutral_starts: ['~/core-config'],
+  }, 0),
+  shared: true,
+}
+
+test('a shared declaration in the shipped shape makes home-relative folders neutral for every domain', async () => {
+  const target = `${HOME}/.claude/settings.json`
+  expect(await run([BARE], 'acme', `touch ${target}`)).toBe(true)
+  expect(await run([BARE, CONFIG_SHARED], 'acme', `touch ${target}`)).toBe(false)
+  expect(await run([BARE, ZETA, CONFIG_SHARED], 'zeta', `touch ${HOME}/.claude/plugins/x`)).toBe(false)
+})
+
+test('a shared declaration in the shipped shape is accepted without problems', () => {
+  expect(sharedProblem(CONFIG_SHARED.data)).toBe(undefined)
 })
 
 test('a shared declaration alone is not a domain', async () => {

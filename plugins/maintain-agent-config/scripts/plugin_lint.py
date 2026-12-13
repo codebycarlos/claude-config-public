@@ -111,6 +111,10 @@ def layer_problems(plugins, ranks):
             problems.append(f"layer-unranked: {name} sits in marketplace {mine!r}, which has no rank in the layers file")
             continue
         for plugin, market in dependency_refs(root):
+            if market is None and plugin in plugins and plugins[plugin].parent != base:
+                home = marketplace_file(plugins[plugin].parent).get("name")
+                problems.append(f"layer-bare: {name} depends on {plugin} with no marketplace, and {plugin} lives in {home!r}, not in {mine!r}; write it as {plugin}@{home}")
+                market = home
             target = market or mine
             if target not in ranks:
                 problems.append(f"layer-unranked: {name} depends on {plugin}@{target}, and {target!r} has no rank in the layers file")
@@ -126,13 +130,16 @@ def layer_problems(plugins, ranks):
 
 
 def layer_names(plugins, ranks):
-    """(layer-name, plugin, marketplace, file) -> count, for each file that names a marketplace of the same or a higher rank than its own."""
+    """(layer-name, plugin, marketplace or plugin name, file) -> count, for each file that names a marketplace or a plugin of the same or a higher rank than its own."""
     counts = collections.Counter()
     for name, root in plugins.items():
         mine = marketplace_file(root.parent).get("name")
         if mine not in ranks:
             continue
         outward = sorted((m for m, r in ranks.items() if m != mine and r >= ranks[mine]), key=len, reverse=True)
+        outward += sorted((n for n, other in plugins.items()
+                           if other.parent != root.parent and ranks.get(marketplace_file(other.parent).get("name"), 0) >= ranks[mine]),
+                          key=len, reverse=True)
         if not outward:
             continue
         pattern = re.compile(r"(?<![\w-])(" + "|".join(re.escape(m) for m in outward) + r")(?![\w-])")
@@ -314,7 +321,7 @@ def collect(plugin_dirs, allowed=frozenset(), ignore=frozenset(), exempt=(), ran
     declared = {name: set(declared_dependencies(root)) for name, root in plugins.items()}
     for key in list(counts):
         rule, a, b, _file = key
-        if (a, _file) in exempt:
+        if (a, _file) in exempt and rule != "layer-name":
             del counts[key]
             continue
         if rule in ("copied-file", "layer-name"):

@@ -1,6 +1,7 @@
 import { expect, test } from 'claude-code/testing'
 import { SPEC } from './cases'
 import { HOME, ROOT, withRoot } from './fixture'
+import { MOD_CALL, domainGuard } from './mod'
 
 // The mod end to end over mocked engine calls: the folders below exist, the session starts in
 // acme, and `domain.json` is the spec the cases use.
@@ -246,4 +247,53 @@ test('nothing is asked or denied: the permission check is never involved', async
   machine(on)
   const check = await $.tool.check({ tool: 'Write', input: { file_path: OUT, content: 'hello' }, agentId: 'a1' })
   expect(check.decision).toBe('allow')
+})
+
+// A call another plugin issues through `$.tool.call` shows its issuer no context, so a crossing one is refused.
+// The test kit's `$` carries no `env` or `fs`, so the guard's own hook runs here over a stub built from the same mocks.
+function hooked() {
+  const handlers: Array<(...a: any[]) => any> = []
+  domainGuard(((_event: string, _matcher: unknown, fn: (...a: any[]) => any) => {
+    handlers.push(fn)
+    return { catch: () => undefined }
+  }) as never)
+  const mocks: Record<string, (...a: any[]) => any> = {}
+  machine((event: string, fn: (...a: any[]) => any) => { mocks[event] = fn })
+  const settle = (r: any) => {
+    if (r && 'deny' in r) throw new Error(r.deny)
+    return r?.value
+  }
+  const engine = {
+    env: { get: async (name: string) => mocks['env.get']!(null, { name }).value },
+    session: { cwd: async () => mocks['session.cwd']!().value, root: async () => mocks['session.root']!().value },
+    settings: { read: async ({ key }: { key: string }) => mocks['settings.read']!().value[key] },
+    fs: {
+      read: async (path: string) => settle(mocks['fs.read']!(null, { path })),
+      stat: async (path: string) => settle(mocks['fs.stat']!(null, { path })),
+    },
+    process: { run: async (argv: string[]) => mocks['process.run']!(null, { argv }).value },
+    ui: { log: () => undefined },
+  }
+  return (e: Record<string, unknown>, next: unknown) => handlers[0]!(engine, e, next)
+}
+
+const fromPlugin = (plugin: string) => Object.assign(async () => ({ ran: true }), { origin: { plugin } })
+
+test('a crossing call issued by another plugin is refused with the plugin message', async () => {
+  const guard = hooked()
+  const out = await guard({ tool: 'Write', file_path: OUT, content: 'x' }, fromPlugin('other-plugin'))
+  expect(out.deny).toBe(MOD_CALL)
+})
+
+test('a call issued by another plugin that stays inside the domain runs', async () => {
+  const guard = hooked()
+  const out = await guard({ tool: 'Write', file_path: `${ROOT}/acme/a.txt`, content: 'x' }, fromPlugin('other-plugin'))
+  expect(out.ran).toBe(true)
+})
+
+test('a crossing call issued by the engine runs with a warning', async () => {
+  const guard = hooked()
+  const out = await guard({ tool: 'Write', file_path: OUT, content: 'x' }, fromPlugin('engine'))
+  expect(out.ran).toBe(true)
+  expect(warned(out)).toBe(true)
 })
