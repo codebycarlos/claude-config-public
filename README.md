@@ -27,6 +27,8 @@ folder, so you can copy one on its own.
 | `guard-github-commands` | Guards for commits, branches, pushes, merges and pull request text |
 | `maintain-agent-config` | `change-claude-setup`, `check-claude-setup`, the deploy and doctor scripts, the memory guard |
 | `design-ui-mockups` | `design-canvas-mockup`, `match-figma-motion`, a guard against unverified UI claims |
+| `fix-chrome-extension-connection` | Diagnoses and fixes Claude in Chrome connection failures |
+| `add-local-instructions` | Your own instructions for a skill or agent in a shared plugin, without forking it |
 | `open-diffs-in-zed` | `open-in-zed` and the `open-zed-diff` tool |
 | `quiet-transcript-display` | a quiet transcript display |
 | `wrap-typescript-language-server` | a TypeScript language server wrapper that caps the Node heap |

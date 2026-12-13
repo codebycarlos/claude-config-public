@@ -50,5 +50,5 @@
       "description": "Claude in Chrome diagnostics: finds why the extension is not connected (host clash, account mismatch, automation-only Chrome), applies the reversible fixes, and adds the fix for each recurring extension error"
     }
   ],
-  "description": "The author's public Claude Code plugins: writing, GitHub workflow, PR review, UI design, subagents, Zed, transcript display, language-server wrapper, nodeterm and setup maintenance"
+  "description": "The author's public Claude Code plugins: writing, GitHub workflow, PR review, UI design, Zed, transcript display, language-server wrapper, nodeterm and setup maintenance"
 }
