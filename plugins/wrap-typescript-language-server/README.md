@@ -15,7 +15,7 @@ The plugin has no skills, agents or mods. Putting the script ahead of the real b
 ## Install
 
 ```text
-/plugin install wrap-typescript-language-server --marketplace codebycarlos/claude-config-public
+/plugin install wrap-typescript-language-server --marketplace <owner>/claude-config-public
 ```
 
 ## Try it
