@@ -735,6 +735,10 @@ def flat_marketplace_cache_current(ctx):
     installed = _installed_entries(ctx)
     skip = app_marketplaces()
     problems = []
+    try:
+        user_enabled = json.loads(read_text(ctx.config / "settings.json") or "{}").get("enabledPlugins", {})
+    except ValueError:
+        user_enabled = {}
     for market, folder in sorted(flat_marketplaces(ctx.config / "settings.json").items()):
         if market in skip:
             continue
@@ -747,7 +751,8 @@ def flat_marketplace_cache_current(ctx):
             key = f"{name}@{market}"
             entries = installed.get(key)
             if not entries:
-                problems.append(f"{key} is not installed: run the deploy")
+                if user_enabled.get(key):
+                    problems.append(f"{key} is not installed: run the deploy")
                 continue
             if entries[0].get("version") != version:
                 problems.append(f"{key} {entries[0].get('version')} is installed but the source is {version}: deploy")
