@@ -15,7 +15,7 @@ tells Claude how to use Zed without opening a heavy window or a plain-text diff.
 ## Install
 
 ```text
-/plugin install open-diffs-in-zed --marketplace codebycarlos/claude-config-public
+/plugin install open-diffs-in-zed --marketplace <owner>/claude-config-public
 ```
 
 ## Try it
