@@ -184,7 +184,7 @@ def graph_problems(plugins):
     return problems
 
 
-def collect(plugin_dirs, allowed=frozenset(), ignore=frozenset()):
+def collect(plugin_dirs, allowed=frozenset(), ignore=frozenset(), exempt=()):
     plugins = find_plugins(plugin_dirs, ignore)
     counts = collections.Counter()
     for found in (name_hits(plugins), copied_files(plugins), classic_hooks(plugins, allowed)):
@@ -192,6 +192,9 @@ def collect(plugin_dirs, allowed=frozenset(), ignore=frozenset()):
     declared = {name: set(declared_dependencies(root)) for name, root in plugins.items()}
     for key in list(counts):
         rule, a, b, _file = key
+        if (a, _file) in exempt:
+            del counts[key]
+            continue
         if rule == "copied-file":
             continue
         if b in declared.get(a, ()):
@@ -215,6 +218,15 @@ def load_ignored(path):
     return frozenset(i["plugin"] for i in data.get("ignore_plugins", []) if i.get("reason"))
 
 
+def load_exempt(path):
+    """(plugin, file) -> reason: a declared path whose plugin names are allowed, printed on every run."""
+    try:
+        data = json.loads(Path(path).read_text(encoding="utf-8"))
+    except (OSError, ValueError, TypeError):
+        return {}
+    return {(e["plugin"], e["file"]): e["reason"] for e in data.get("exempt_paths", []) if e.get("reason")}
+
+
 def load_baseline(path):
     try:
         entries = json.loads(Path(path).read_text(encoding="utf-8"))
@@ -232,7 +244,8 @@ def lint(plugin_dirs, baseline_path, allow_path=None):
     """Return (failures, notices). A failure is a violation beyond the baseline."""
     allowed = load_allowed(allow_path) if allow_path else frozenset()
     ignore = load_ignored(allow_path) if allow_path else frozenset()
-    plugins, counts = collect(plugin_dirs, allowed, ignore)
+    exempt = load_exempt(allow_path) if allow_path else {}
+    plugins, counts = collect(plugin_dirs, allowed, ignore, exempt)
     baseline = load_baseline(baseline_path)
     failures = list(graph_problems(plugins))
     for key, n in sorted(counts.items()):
@@ -240,7 +253,8 @@ def lint(plugin_dirs, baseline_path, allow_path=None):
             rule, a, b, rel = key
             target = f" -> {b}" if b else ""
             failures.append(f"{rule}: {a}{target} in {rel} ({n} now, {baseline.get(key, 0)} allowed)")
-    notices = [f"baseline entry gone, remove it: {k[0]} {k[1]} {k[2]} {k[3]}" for k in sorted(baseline) if counts.get(k, 0) < baseline[k]]
+    notices = [f"exempt, declared: {plugin} {rel}: {reason}" for (plugin, rel), reason in sorted(exempt.items())]
+    notices += [f"baseline entry gone, remove it: {k[0]} {k[1]} {k[2]} {k[3]}" for k in sorted(baseline) if counts.get(k, 0) < baseline[k]]
     return failures, notices
 
 
@@ -254,7 +268,8 @@ def main():
     if args.update_baseline:
         allowed = load_allowed(args.allow) if args.allow else frozenset()
         ignore = load_ignored(args.allow) if args.allow else frozenset()
-        _plugins, counts = collect(args.plugins, allowed, ignore)
+        exempt = load_exempt(args.allow) if args.allow else {}
+        _plugins, counts = collect(args.plugins, allowed, ignore, exempt)
         old = load_baseline(args.baseline)
         if old:
             counts = collections.Counter({k: min(n, old[k]) for k, n in counts.items() if k in old})
