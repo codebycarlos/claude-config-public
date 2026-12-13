@@ -30,6 +30,7 @@ folder, so you can copy one on its own.
 | `fix-chrome-extension-connection` | Diagnoses and fixes Claude in Chrome connection failures |
 | `add-local-instructions` | Your own instructions for a skill or agent in a shared plugin, without forking it |
 | `rules-matcher` | Matches work against a pack of rule files and reports the files not read since they changed, so others can write skills on their own rules |
+| `domain-guard` | Keeps a session's writes inside the domain it started in, and its repos free of the other domains' words, from the domains plugins declare |
 | `open-diffs-in-zed` | `open-in-zed` and the `open-zed-diff` tool |
 | `quiet-transcript-display` | a quiet transcript display |
 | `wrap-typescript-language-server` | a TypeScript language server wrapper that caps the Node heap |

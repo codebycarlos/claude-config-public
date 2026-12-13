@@ -28,6 +28,7 @@ version changes.
 | `fix-chrome-extension-connection` | public | the Chrome connection diagnosis skill and its mod |
 | `add-local-instructions` | public | your own additions to a shared plugin's skills and agents |
 | `rules-matcher` | public | the rule-pack matcher and its freshness check |
+| `domain-guard` | public | the domain fence: reads each plugin's `domain.json`, refuses writes across domains in both directions |
 | `open-diffs-in-zed` | public | the open-in-zed skill and the open-zed-diff tool |
 | `quiet-transcript-display` | public | the quiet transcript display mod |
 | `wrap-typescript-language-server` | public | the language server heap-cap wrapper |

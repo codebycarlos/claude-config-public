@@ -1,0 +1,133 @@
+import { expect, test } from 'claude-code/testing'
+import { SPEC } from './cases'
+import { discover, pick } from './domains'
+import type { Declaration } from './domains'
+import { HOME, ROOT, fixtureIo, withRoot } from './fixture'
+import { verdict } from './guard'
+
+// Two made-up domains. acme owns ${ROOT}/acme and acme-org repos; zeta owns ${ROOT}/zeta and
+// zeta-org repos. Each lists its own terms, and the engine makes the other's terms its fence.
+const acmeData = { ...JSON.parse(withRoot(JSON.stringify(SPEC))), name: 'acme', terms: ['\\bacme\\b', '\\bAC-\\d+'] }
+const zetaData = { name: 'zeta', folders: [`${ROOT}/zeta`], scratch: [`${ROOT}/scratch`], repos: ['zeta-org/*'], terms: ['\\bzeta\\b', '\\bZ-\\d+'] }
+const decl = (plugin: string, data: Record<string, unknown>, precedence = 0): Declaration => ({ plugin, name: String(data.name ?? plugin), precedence, data })
+const ACME = decl('acme-data', acmeData)
+const ZETA = decl('zeta-data', zetaData)
+
+async function run(declarations: Declaration[], start: string, command: string, where = start) {
+  const io = fixtureIo()
+  const chosen = await pick(io, declarations, `${ROOT}/${start}`)
+  if ('problem' in chosen) throw new Error(chosen.problem)
+  return verdict(chosen.domain, io, { tool: 'Bash', input: { command }, start: `${ROOT}/${start}`, cwd: `${ROOT}/${where}` })
+}
+
+test('a session in acme fences zeta words, from the union of declarations', async () => {
+  expect(await run([ACME, ZETA], 'acme', 'git commit -m "zeta rollout"')).toBe(true)
+  expect(await run([ACME, ZETA], 'acme', 'git commit -m "fix the login redirect"')).toBe(false)
+})
+
+test('a session in zeta fences acme words, with no change to the zeta declaration', async () => {
+  expect(await run([ACME, ZETA], 'zeta', 'git commit -m "AC-4 follow-up"')).toBe(true)
+  expect(await run([ACME, ZETA], 'zeta', 'git commit -m "zeta rollout"')).toBe(false)
+})
+
+test('either domain refuses a write into the other domain repo', async () => {
+  expect(await run([ACME, ZETA], 'acme', 'touch x', 'zeta')).toBe(true)
+  expect(await run([ACME, ZETA], 'zeta', 'touch x', 'acme')).toBe(true)
+})
+
+test('either domain refuses branch names, tags and pull request text with the other words', async () => {
+  for (const start of ['acme', 'zeta']) {
+    const word = start === 'acme' ? 'zeta' : 'acme'
+    expect(await run([ACME, ZETA], start, `git checkout -b ${word}-fix`)).toBe(true)
+    expect(await run([ACME, ZETA], start, `git tag ${word}-1.0`)).toBe(true)
+    expect(await run([ACME, ZETA], start, `gh pr create --title "${word} export" --repo ${start}-org/app`)).toBe(true)
+  }
+})
+
+test('a single declared domain fences nothing extra', async () => {
+  expect(await run([ACME], 'acme', 'git commit -m "zeta rollout"')).toBe(false)
+})
+
+test('the other domain terms reach a domain no matter which plugin declares them', async () => {
+  const third = decl('third-data', { name: 'third', folders: [`${ROOT}/setup`], terms: ['\\bthird\\b'] })
+  expect(await run([ACME, ZETA, third], 'acme', 'git commit -m "third rollout"')).toBe(true)
+  expect(await run([third, ZETA, ACME], 'zeta', 'git commit -m "third rollout"')).toBe(true)
+})
+
+test('the domain with the higher precedence applies when two own the start folder', async () => {
+  const wide = decl('wide-data', { name: 'wide', folders: [`${ROOT}`], terms: ['\\bwide\\b'] }, 5)
+  const io = fixtureIo()
+  const chosen = await pick(io, [ACME, wide], `${ROOT}/acme`)
+  expect('name' in chosen && chosen.name).toBe('wide')
+})
+
+test('two domains owning the start folder at the same precedence is a problem', async () => {
+  const twin = decl('twin-data', { name: 'twin', folders: [`${ROOT}/acme`], terms: ['\\btwin\\b'] })
+  const chosen = await pick(fixtureIo(), [ACME, twin], `${ROOT}/acme`)
+  expect('problem' in chosen && chosen.problem).toMatch(/both acme and twin at the same precedence/)
+})
+
+test('no declaration at all is a problem, never a pass', async () => {
+  const chosen = await pick(fixtureIo(), [], `${ROOT}/acme`)
+  expect('problem' in chosen && chosen.problem).toMatch(/no plugin declares a domain/)
+})
+
+test('a declaration that owns no folder is a problem naming its plugin', async () => {
+  const chosen = await pick(fixtureIo(), [ACME, decl('empty-data', { folders: [] })], `${ROOT}/acme`)
+  expect('problem' in chosen && chosen.problem).toMatch(/^empty-data: it lists no folder/)
+})
+
+test('a start folder no domain owns is refused when any declaration asks, with neutral starts from all', async () => {
+  const strict = decl('strict-data', { ...zetaData, deny_unowned_start: true, neutral_starts: [`${ROOT}/setup`] })
+  const write = (start: string) => run([ACME, strict], start.replace(`${ROOT}/`, ''), 'touch x', start.replace(`${ROOT}/`, ''))
+  expect(await write(`${ROOT}/other`)).toBe(true)
+  expect(await write(`${ROOT}/setup`)).toBe(false)
+  expect(await run([ACME, ZETA], 'other', 'touch x')).toBe(false)
+})
+
+// A stand-in for the engine's `$`: discover reads only the environment, files and settings.
+function machine(files: Record<string, string | null>, enabled: Record<string, boolean>) {
+  return {
+    env: { get: async (name: string) => (name === 'HOME' ? HOME : undefined) },
+    settings: { read: async () => enabled },
+    fs: {
+      read: async (path: string) => {
+        if (files[path] == null) throw new Error('ENOENT')
+        return files[path]
+      },
+      stat: async (path: string) => {
+        if (files[path] == null) throw new Error('ENOENT')
+        return { kind: 'file' }
+      },
+    },
+  }
+}
+
+const LIST = `${HOME}/.claude/plugins/installed_plugins.json`
+const installed = (...keys: string[]) => JSON.stringify({ plugins: Object.fromEntries(keys.map(k => [k, [{ installPath: `/p/${k.split('@')[0]}` }]])) })
+
+test('discover reads the domain.json of each enabled plugin and names a domain after its plugin by default', async () => {
+  const $ = machine({ [LIST]: installed('a@m', 'b@m', 'c@m'), '/p/a/domain.json': JSON.stringify({ name: 'alpha', folders: ['/x'], precedence: 3 }), '/p/b/domain.json': JSON.stringify({ folders: ['/y'] }) }, { 'a@m': true, 'b@m': true, 'c@m': true })
+  const found = await discover($)
+  expect(found.problems).toEqual([])
+  expect(found.declarations.map(d => [d.plugin, d.name, d.precedence])).toEqual([['a', 'alpha', 3], ['b', 'b', 0]])
+})
+
+test('discover skips a plugin that is installed and not enabled', async () => {
+  const $ = machine({ [LIST]: installed('a@m', 'b@m'), '/p/a/domain.json': JSON.stringify({ folders: ['/x'] }), '/p/b/domain.json': JSON.stringify({ folders: ['/y'] }) }, { 'a@m': true, 'b@m': false })
+  expect((await discover($)).declarations.map(d => d.plugin)).toEqual(['a'])
+})
+
+test('discover reports a domain.json that is there and cannot be used', async () => {
+  const $ = machine({ [LIST]: installed('a@m', 'b@m'), '/p/a/domain.json': '{ nope', '/p/b/domain.json': JSON.stringify({ folders: [] }) }, { 'a@m': true, 'b@m': true })
+  const found = await discover($)
+  expect(found.declarations).toEqual([])
+  expect(found.problems).toHaveLength(2)
+  expect(found.problems[0]).toMatch(/^a@m: domain.json cannot be read/)
+  expect(found.problems[1]).toMatch(/^b@m: domain.json cannot be used: it lists no folder/)
+})
+
+test('discover reports an installed plugins list it cannot read', async () => {
+  expect((await discover(machine({}, {}))).problems[0]).toMatch(/the installed plugins cannot be read/)
+  expect((await discover(machine({ [LIST]: '{"plugins": []}' }, {}))).problems[0]).toMatch(/no plugins object/)
+})
