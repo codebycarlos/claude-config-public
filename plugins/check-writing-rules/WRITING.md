@@ -238,10 +238,9 @@ ease 60, the plain English level GOV.UK asks for
   short enough to hand over, and this session handles the rest; for a document, a `writing-critic`
   subagent handles the rethinks, since a considered artefact wants the writing specialist. Follow
   that line.
-- Watch the length above everything else the scripts say. Across the author's own sessions it is
-  the one measurable thing that tracks a complaint: of 85 messages objecting to a draft, 65 said
-  it was too long and 10 said it sounded like AI. A status update that ran to 500 words has to
-  earn every one of them.
+- Watch the length above everything else the scripts say. Length is the one measurable thing that
+  tracks a reader's complaint about a draft. A status update that ran to 500 words has to earn
+  every one of them.
 - The budgets, and what the Stop hook measures a reply against: 105 words for Slack, 120 for a
   review comment, 195 for a chat reply, 650 for a pull request description, 195 for a ticket,
   52 for a commit message, 1560 for a document. The Slack, review, pull request and ticket budgets were first set from my own
@@ -269,7 +268,7 @@ ease 60, the plain English level GOV.UK asks for
 - Build a UI mock-up on the Design canvas (the Artifact tool's `quickstart` with `intent:
   "design"`), where I can move, resize, retype and comment on it, and give me its link.
 - For a document (research doc, Notion page, ticket body, long write-up), use the `document-style`
-  skill. For copy I will send under my own name, use the `draft-in-my-voice` skill.
+  skill. For copy I will send under my own name, use the drafting skill of the personal voice plugin, when one is installed.
 
 ## Whose voice is it
 

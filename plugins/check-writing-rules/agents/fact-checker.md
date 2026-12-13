@@ -1,6 +1,6 @@
 ---
 name: fact-checker
-description: Fresh-context check of every number, name and quote in a finished document before it is published (Notion page, ticket body, research write-up, README). Use when the question is whether the document's facts hold, and it returns a claim table. A review that tries to break code, a branch or an argument goes to adversarial-reviewer, and a check of wording or style goes to writing-critic.
+description: Fresh-context check of every number, name and quote in a finished document, run before you publish it (Notion page, ticket body, research write-up, README). Use when the question is whether the document's facts hold, and it returns a claim table. Use a reviewer agent that tries to break the work for a review of code, a branch or an argument, and writing-critic for a check of wording or style.
 model: claude-sonnet-5-5
 effort: low
 ---

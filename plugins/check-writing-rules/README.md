@@ -20,7 +20,7 @@ a draft a fresh read.
 ## Install
 
 ```text
-/plugin install check-writing-rules --marketplace codebycarlos/claude-config-public
+/plugin install check-writing-rules --marketplace <owner>/claude-config-public
 ```
 
 ## Try it

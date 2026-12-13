@@ -2013,13 +2013,14 @@ def measured_layers(text, dest=DEFAULT_DEST, deep=False, quick=False, voice=True
     return ran
 
 
-def report(path, text, dest=DEFAULT_DEST, deep=False, quick=False, voice=True):
+def report(path, text, dest=DEFAULT_DEST, deep=False, quick=False, voice=True, log=True):
     confirmed = confirmed_hits(text, dest)
     if dest == "slack":
         confirmed += list(slack_paste_markup(text))
     watch = list(scan(strip_code(text), WATCHLIST))
     words = len(text.split())
-    record(path, confirmed, watch, words, dest)
+    if log:
+        record(path, confirmed, watch, words, dest)
     if confirmed:
         print(f"{path}: {len(confirmed)} CONFIRMED hits, {words} words: not clean, fix before sending")
     elif watch:
@@ -2075,8 +2076,21 @@ def record(path, confirmed, watch, words=0, dest=DEFAULT_DEST):
             "words": words,
             "hits": hits,
         }
+        rotate_log()
         with open(LOG, "a", encoding="utf-8") as fh:
             fh.write(json.dumps(entry) + "\n")
+    except OSError:
+        pass
+
+
+LOG_CAP_BYTES = 20 * 1024 * 1024
+
+
+def rotate_log(cap=None):
+    """Move a log past the cap to LOG.1, replacing the older copy, so the log never grows without bound."""
+    try:
+        if os.path.getsize(LOG) > (cap or LOG_CAP_BYTES):
+            os.replace(LOG, LOG + ".1")
     except OSError:
         pass
 
@@ -2385,6 +2399,8 @@ def main():
                     help="recompute the stylometry baseline from writing-samples/")
     ap.add_argument("--no-voice", action="store_true",
                     help="skip the voice reading (the grammar and style scorers)")
+    ap.add_argument("--no-log", action="store_true",
+                    help="leave this run out of the log, for a bulk check such as the doctor's")
     ap.add_argument("--train-voice", action="store_true",
                     help="refit the voice scorers on writing-samples/ and the agent drafts "
                          "in the transcripts; run after the samples change")
@@ -2419,7 +2435,7 @@ def main():
     for path in args.paths:
         if path == "-":
             status |= report("<stdin>", sys.stdin.read(), args.dest, args.deep, args.quick,
-                             not args.no_voice)
+                             not args.no_voice, not args.no_log)
         else:
             pattern = None if args.no_ignore else ignored(path)
             if pattern:
@@ -2429,7 +2445,7 @@ def main():
                 continue
             with open(path, encoding="utf-8") as fh:
                 status |= report(path, fh.read(), args.dest, args.deep, args.quick,
-                                 not args.no_voice)
+                                 not args.no_voice, not args.no_log)
     sys.exit(status)
 
 
