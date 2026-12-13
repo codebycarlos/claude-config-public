@@ -17,7 +17,7 @@
     {
       "name": "design-ui-mockups",
       "source": "./design-ui-mockups",
-      "description": "UI and design work: Figma mockups and motion matching, and the UI claim guard"
+      "description": "UI and design work: Figma mockups, motion matching and the screen guard"
     },
     {
       "name": "open-diffs-in-zed",
@@ -55,5 +55,5 @@
       "description": "Keeps each session's writes inside the domain it started in, from the domains that installed plugins declare, and keeps every domain's words out of repos it does not own"
     }
   ],
-  "description": "The author's public Claude Code plugins: writing, GitHub workflow, PR review, UI design, Zed, transcript display, language-server wrapper, nodeterm and setup maintenance"
+  "description": "The author's public Claude Code plugins: writing, GitHub workflow, PR review, UI design, Zed, transcript display, language-server wrapper and setup maintenance"
 }

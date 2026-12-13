@@ -7,9 +7,7 @@
     "BASH_MAX_OUTPUT_LENGTH": "15000",
     "MAX_MCP_OUTPUT_TOKENS": "12000",
     "CLAUDE_CODE_EXPERIMENTAL_CODE_MODE": "0",
-    "CLAUDE_CODE_TMUX_TRUECOLOR": "1",
-    "BASTION_USER": "your-username",
-    "WRITING_VOICE_DIR": "$HOME/path/to/voice-folder"
+    "CLAUDE_CODE_TMUX_TRUECOLOR": "1"
   },
   "attribution": {
     "commit": "",
@@ -23,11 +21,7 @@
   },
   "hooks": {},
   "enabledPlugins": {
-    "ruby-lsp@claude-plugins-official": true,
-    "code-review@claude-plugins-official": false,
-    "typescript-lsp@claude-plugins-official": true,
     "cc-plugin-you-should-know@builtin": true,
-    "swift-lsp@claude-plugins-official": true,
     "open-diffs-in-zed@claude-config-public": true,
     "hide-routine-tool-rows@claude-config-public": true,
     "wrap-typescript-language-server@claude-config-public": true,
