@@ -202,3 +202,77 @@ test('discovery honours name@marketplace, the names filter and ambiguity', () =>
 test('discovery throws on an installed list with no plugins object', async () => {
   expect(await codeOf(() => discover({ installed: { version: 2 }, enabled: {}, dependencies: [] }))).toBe('bad-installed')
 })
+
+const MIXED_INDEX = [
+  '| § | File | Read when | Triggers |',
+  '|---|------|-----------|----------|',
+  '| 1 | [agents/01-git.md](agents/01-git.md) | Pushing | `$ git push` `$ gh pr create` |',
+  '| 2 | [agents/02-ts.md](agents/02-ts.md) | TypeScript | `**/*.ts` `/connect\\(/` |',
+  '| 3 | [agents/03-both.md](agents/03-both.md) | Both | `$ git commit` `**/*.md` |',
+  '| 4 | [agents/04-docs.md](agents/04-docs.md) | Docs | `none` |',
+].join('\n')
+
+const MIXED_FILES = {
+  '/plugin/rules-pack.json': JSON.stringify({
+    format: 1,
+    name: 'mixed',
+    indexes: [
+      { kind: 'diff', path: 'AGENTS.md', 'trigger-column': 'Triggers', mixed: true },
+      { kind: 'command', path: 'AGENTS.md', 'trigger-column': 'Triggers', mixed: true },
+    ],
+  }),
+  '/repo/AGENTS.md': MIXED_INDEX,
+}
+
+test('a mixed index serves each kind from one table and ignores the other kind\'s tokens', async () => {
+  const p = await loadPack(reader(MIXED_FILES), '/repo', '/plugin/rules-pack.json')
+  expect(match(p, 'diff', { files: { 'a/b.ts': 'connect(x)', 'README.md': '' } }).map(m => [m.file, m.token])).toEqual([
+    ['agents/02-ts.md', '**/*.ts'],
+    ['agents/03-both.md', '**/*.md'],
+  ])
+  expect(match(p, 'command', { command: 'git commit -m x && git push' }).map(m => [m.file, m.token])).toEqual([
+    ['agents/01-git.md', '$ git push'],
+    ['agents/03-both.md', '$ git commit'],
+  ])
+})
+
+test('a table that is not mixed still rejects another kind\'s token', async () => {
+  const files = { ...MIXED_FILES, '/plugin/rules-pack.json': JSON.stringify({ format: 1, name: 'm', indexes: [{ kind: 'diff', path: 'AGENTS.md', 'trigger-column': 'Triggers' }] }) }
+  expect(await codeOf(() => loadPack(reader(files), '/repo', '/plugin/rules-pack.json'))).toBe('bad-index')
+  const bad = { ...MIXED_FILES, '/plugin/rules-pack.json': JSON.stringify({ format: 1, name: 'm', indexes: [{ kind: 'diff', path: 'AGENTS.md', 'trigger-column': 'Triggers', mixed: 'yes' }] }) }
+  expect(await codeOf(() => loadPack(reader(bad), '/repo', '/plugin/rules-pack.json'))).toBe('bad-manifest')
+})
+
+test('a mixed index still rejects a token that is no kind at all', async () => {
+  const files = { ...MIXED_FILES, '/repo/AGENTS.md': MIXED_INDEX + '\n| 5 | [agents/05-x.md](agents/05-x.md) | x | `two words` |' }
+  expect(await codeOf(() => loadPack(reader(files), '/repo', '/plugin/rules-pack.json'))).toBe('bad-index')
+})
+
+test('none never matches and satisfies the token check in every kind', async () => {
+  expect(tokenType('none')).toBe('none')
+  const p = await loadPack(reader(MIXED_FILES), '/repo', '/plugin/rules-pack.json')
+  expect(match(p, 'diff', { files: { none: '', 'agents/04-docs.md': '' } }).map(m => m.file)).not.toContain('agents/04-docs.md')
+  expect(match(p, 'command', { command: 'none' })).toEqual([])
+})
+
+test('a missing manifest path is a missing pack', async () => {
+  expect(await codeOf(() => loadPack(reader({}), '/repo', '/plugin/rules-pack.json'))).toBe('missing-pack')
+})
+
+test('git global flags are skipped before a command token matches', async () => {
+  const p = await loadPack(reader(MIXED_FILES), '/repo', '/plugin/rules-pack.json')
+  const files = (command: string) => match(p, 'command', { command }).map(m => m.file)
+  for (const command of ['git -C x push', 'git -C "my dir" push', 'git -c a=b push', 'git --git-dir=/g --work-tree=/w push', 'git --no-pager --no-optional-locks push', 'git -C x -c a=b --no-pager push origin', 'FOO=1 git -C x push']) {
+    expect(files(command)).toEqual(['agents/01-git.md'])
+  }
+  expect(files('git --git-dir /g push')).toEqual([])
+  expect(files('git -C')).toEqual([])
+  expect(files('echo git -C x push')).toEqual([])
+  expect(files('gh -C x pr create')).toEqual([])
+})
+
+test('a diff subject can name its own code suffixes', async () => {
+  const p = await loadPack(reader(MIXED_FILES), '/repo', '/plugin/rules-pack.json')
+  expect(match(p, 'diff', { files: { 'a.txt': 'connect(' } }).map(m => m.file)).toEqual([])
+  expect(match(p, 'diff', { files: { 'a.txt': 'connect(' }, codeSuffixes: ['.txt'] }).map(m => m.file)).toEqual(['agents/02-ts.md'])
+})

@@ -17,9 +17,9 @@ import type {
 const CODE_SUFFIXES = new Set(['.ts', '.tsx', '.js', '.jsx', '.mjs', '.cjs', '.rb', '.erb', '.rake', '.scss', '.css', '.html', '.vue', '.cs', '.ps1', '.py'])
 const KINDS: readonly RulesKind[] = ['diff', 'command', 'ticket']
 const ALLOWED: Record<RulesKind, readonly RulesTokenType[]> = {
-  diff: ['glob', 'diff-regex', 'always'],
-  command: ['cmd', 'always'],
-  ticket: ['ticket-label', 'ticket-project', 'ticket-area', 'ticket-type', 'always'],
+  diff: ['glob', 'diff-regex', 'always', 'none'],
+  command: ['cmd', 'always', 'none'],
+  ticket: ['ticket-label', 'ticket-project', 'ticket-area', 'ticket-type', 'always', 'none'],
 }
 const MANIFEST = 'rules-pack.json'
 
@@ -34,6 +34,7 @@ export class RulesError extends Error {
 
 export function tokenType(token: string): RulesTokenType | undefined {
   if (token === 'always') return 'always'
+  if (token === 'none') return 'none'
   if (/^\/[\s\S]+\/m?$/.test(token)) return 'diff-regex'
   if (token.startsWith('$ ')) return token.slice(2).trim() ? 'cmd' : undefined
   const ticket = /^(label|project|area|type):\s*\S/.exec(token)
@@ -89,16 +90,19 @@ export function parseIndex(text: string, triggerColumn: string): RulesIndexRow[]
   return rows
 }
 
-function checkRows(kind: RulesKind, path: string, rows: RulesIndexRow[]) {
+function checkRows(kind: RulesKind, path: string, rows: RulesIndexRow[], mixed: boolean): RulesIndexRow[] {
   if (rows.length === 0) throw new RulesError('bad-index', `${path} has no rows`)
-  for (const row of rows) {
+  return rows.map(row => {
     if (row.file.split('/').includes('..')) throw new RulesError('bad-index', `${path}: ${row.file} leaves the pack folder`)
     if (row.tokens.length === 0) throw new RulesError('bad-index', `${path}: ${row.file} has no trigger token`)
+    const kept: string[] = []
     for (const token of row.tokens) {
       const type = tokenType(token)
-      if (type === undefined || !ALLOWED[kind].includes(type)) {
+      const accepted = type !== undefined && ALLOWED[kind].includes(type)
+      if (!accepted && !(mixed && type !== undefined)) {
         throw new RulesError('bad-index', `${path}: ${row.file} has the token \`${token}\`, which a ${kind} index does not accept`)
       }
+      if (!accepted || type === 'none') continue
       if (type === 'diff-regex') {
         try {
           diffRegex(token)
@@ -106,25 +110,28 @@ function checkRows(kind: RulesKind, path: string, rows: RulesIndexRow[]) {
           throw new RulesError('bad-index', `${path}: ${row.file} has a regex token that does not compile: \`${token}\``)
         }
       }
+      kept.push(token)
     }
-  }
+    return { file: row.file, tokens: kept }
+  })
 }
 
-export async function loadPack(read: (path: string) => Promise<string>, root: string): Promise<RulesPack> {
+export async function loadPack(read: (path: string) => Promise<string>, root: string, manifestPath?: string): Promise<RulesPack> {
+  const manifestAt = manifestPath ?? `${root}/${MANIFEST}`
   let manifestText: string
   try {
-    manifestText = String(await read(`${root}/${MANIFEST}`))
+    manifestText = String(await read(manifestAt))
   } catch {
-    throw new RulesError('missing-pack', `no ${MANIFEST} in ${root}`)
+    throw new RulesError('missing-pack', `no ${MANIFEST} at ${manifestAt}`)
   }
   let manifest: any
   try {
     manifest = JSON.parse(manifestText)
   } catch {
-    throw new RulesError('bad-manifest', `${root}/${MANIFEST} is not valid JSON`)
+    throw new RulesError('bad-manifest', `${manifestAt} is not valid JSON`)
   }
   if (manifest?.format !== 1 || typeof manifest.name !== 'string' || !Array.isArray(manifest.indexes) || manifest.indexes.length === 0) {
-    throw new RulesError('bad-manifest', `${root}/${MANIFEST} needs "format": 1, a "name" and a non-empty "indexes" list`)
+    throw new RulesError('bad-manifest', `${manifestAt} needs "format": 1, a "name" and a non-empty "indexes" list`)
   }
   const pack: RulesPack = { name: manifest.name, root, indexes: {} }
   for (const entry of manifest.indexes) {
@@ -133,6 +140,7 @@ export async function loadPack(read: (path: string) => Promise<string>, root: st
     if (!KINDS.includes(kind) || typeof path !== 'string' || typeof column !== 'string' || !column) {
       throw new RulesError('bad-manifest', `an index entry needs a "kind" (${KINDS.join(', ')}), a "path" and a "trigger-column"`)
     }
+    if (entry?.mixed !== undefined && typeof entry.mixed !== 'boolean') throw new RulesError('bad-manifest', `"mixed" on the ${kind} index must be true or false`)
     if (pack.indexes[kind as RulesKind]) throw new RulesError('bad-manifest', `the kind "${kind}" has two indexes`)
     if (path.startsWith('/') || path.split('/').includes('..')) throw new RulesError('bad-manifest', `the index path ${path} leaves the pack folder`)
     let text: string
@@ -142,8 +150,7 @@ export async function loadPack(read: (path: string) => Promise<string>, root: st
       throw new RulesError('bad-index', `the index ${path} cannot be read`)
     }
     const rows = parseIndex(text, column)
-    checkRows(kind, path, rows)
-    pack.indexes[kind as RulesKind] = rows
+    pack.indexes[kind as RulesKind] = checkRows(kind, path, rows, entry.mixed === true)
   }
   return pack
 }
@@ -180,10 +187,10 @@ export function diffFiles(output: string, nameOnly = false): Record<string, stri
   return Object.fromEntries(Object.entries(files).map(([path, lines]) => [path, lines.join('\n')]))
 }
 
-function diffTokenMatches(token: string, path: string, added: string, pathsOnly = false): boolean {
+function diffTokenMatches(token: string, path: string, added: string, suffixes: ReadonlySet<string>, pathsOnly = false): boolean {
   if (tokenType(token) !== 'diff-regex') return globRegex(token).test(path)
   const dot = path.lastIndexOf('.')
-  if (!CODE_SUFFIXES.has(dot < 0 ? '' : path.slice(dot))) return false
+  if (!suffixes.has(dot < 0 ? '' : path.slice(dot))) return false
   if (pathsOnly) return true
   return diffRegex(token).test(added)
 }
@@ -191,18 +198,19 @@ function diffTokenMatches(token: string, path: string, added: string, pathsOnly 
 function matchDiff(rows: RulesIndexRow[], subject: RulesDiffSubject): RulesMatch[] {
   const found = new Map<string, RulesMatch>()
   const pathsOnly = subject.pathsOnly === true
+  const suffixes = subject.codeSuffixes ? new Set(subject.codeSuffixes) : CODE_SUFFIXES
   for (const row of rows) {
     if (row.tokens.includes('always')) found.set(row.file, { kind: 'diff', file: row.file, token: 'always' })
   }
   for (const [path, added] of Object.entries(subject.files)) {
     for (const row of rows) {
-      const token = row.tokens.find(t => t !== 'always' && diffTokenMatches(t, path, added))
+      const token = row.tokens.find(t => t !== 'always' && diffTokenMatches(t, path, added, suffixes))
       if (token !== undefined) {
         found.set(row.file, { kind: 'diff', file: row.file, token })
         continue
       }
       if (!pathsOnly || found.has(row.file)) continue
-      const marked = row.tokens.find(t => t !== 'always' && diffTokenMatches(t, path, added, true))
+      const marked = row.tokens.find(t => t !== 'always' && diffTokenMatches(t, path, added, suffixes, true))
       if (marked !== undefined) found.set(row.file, { kind: 'diff', file: row.file, token: marked, unchecked: true })
     }
   }
@@ -241,6 +249,14 @@ export function commandWords(command: string): string[] {
 const isSeparator = (w: string) => /^[&|;]+$/.test(w)
 const isAssignment = (w: string) => /^[A-Za-z_]\w*=/.test(w)
 
+// `git -C dir -c k=v --no-pager push` is `git push`: every leading dash word goes, and -C and -c take the next word with them.
+function skipGitFlags(words: string[]): string[] {
+  if (words[0] !== 'git') return words
+  let i = 1
+  while (i < words.length && words[i]!.startsWith('-')) i += (words[i] === '-C' || words[i] === '-c') && i + 1 < words.length ? 2 : 1
+  return ['git', ...words.slice(i)]
+}
+
 function commandSegments(command: string): string[][] {
   const segments: string[][] = [[]]
   for (const w of commandWords(command.replaceAll('\n', ' ; '))) {
@@ -250,7 +266,7 @@ function commandSegments(command: string): string[][] {
   return segments.map(words => {
     let start = 0
     while (start < words.length && isAssignment(words[start]!)) start++
-    return words.slice(start)
+    return skipGitFlags(words.slice(start))
   }).filter(words => words.length > 0)
 }
 
@@ -337,7 +353,7 @@ export function discover(args: RulesDiscoverArgs): { refs: RulesPackRef[]; probl
 
 export const rulesOf = (read: (path: string) => Promise<string>): Rules => ({
   diffFiles: async ({ output, nameOnly }) => diffFiles(output, nameOnly),
-  loadPack: async ({ root }) => loadPack(read, root),
+  loadPack: async ({ root, manifest }) => loadPack(read, root, manifest),
   match: async ({ pack, kind, subject }) => match(pack, kind, subject),
   unread: async ({ matches, readLog, modified }) => unread(matches, readLog, modified),
   discover: async args => discover(args),

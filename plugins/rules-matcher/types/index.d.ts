@@ -1,6 +1,6 @@
 export type RulesKind = 'diff' | 'command' | 'ticket'
 
-export type RulesTokenType = 'glob' | 'diff-regex' | 'cmd' | 'ticket-label' | 'ticket-project' | 'ticket-area' | 'ticket-type' | 'always'
+export type RulesTokenType = 'glob' | 'diff-regex' | 'cmd' | 'ticket-label' | 'ticket-project' | 'ticket-area' | 'ticket-type' | 'always' | 'none'
 
 export type RulesIndexRow = { file: string; tokens: string[] }
 
@@ -10,7 +10,7 @@ export type RulesPack = {
   indexes: Partial<Record<RulesKind, RulesIndexRow[]>>
 }
 
-export type RulesDiffSubject = { files: Record<string, string>; pathsOnly?: boolean }
+export type RulesDiffSubject = { files: Record<string, string>; pathsOnly?: boolean; codeSuffixes?: string[] }
 export type RulesCommandSubject = { command: string }
 export type RulesTicketSubject = { labels?: string[]; project?: string; area?: string; type?: string }
 
@@ -37,7 +37,7 @@ export type RulesDiscoverArgs = {
 
 export type Rules = {
   diffFiles: (input: { output: string; nameOnly?: boolean }) => Promise<Record<string, string>>
-  loadPack: (input: { root: string }) => Promise<RulesPack>
+  loadPack: (input: { root: string; manifest?: string }) => Promise<RulesPack>
   match: (input: { pack: RulesPack; kind: RulesKind; subject: RulesSubject }) => Promise<RulesMatch[]>
   unread: (input: { matches: RulesMatch[]; readLog: Record<string, number>; modified: Record<string, number | undefined> }) => Promise<RulesMatch[]>
   discover: (input: RulesDiscoverArgs) => Promise<{ refs: RulesPackRef[]; problems: string[] }>
