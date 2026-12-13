@@ -3,7 +3,7 @@ import { CASES, SPEC, TERMS } from './cases'
 import { ROOT, fixtureIo, withRoot } from './fixture'
 import { load, mcpWrite, pyDumps, splitlines, verdict } from './guard'
 
-// The cases come from the Python domain-guard test, one per verdict, so the mod answers as the
+// The cases come from the Python domain guard test, one per verdict, so the mod answers as the
 // command hook did. `@ROOT@` in a case is the in-memory fixture folder.
 const spec = JSON.parse(withRoot(JSON.stringify(SPEC)))
 

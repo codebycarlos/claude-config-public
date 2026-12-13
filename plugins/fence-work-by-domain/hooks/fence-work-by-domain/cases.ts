@@ -1,4 +1,4 @@
-// Generated from the Python domain-guard test cases; `@ROOT@` stands for the fixture folder.
+// Generated from the Python domain guard test cases; `@ROOT@` stands for the fixture folder.
 export type Case = {
   name: string
   block: 1 | 2

@@ -25,8 +25,8 @@
       "description": "Open diffs and files in Zed: the open-in-zed skill and the open-zed-diff tool that builds the trees a git range needs"
     },
     {
-      "name": "quiet-transcript-display",
-      "source": "./quiet-transcript-display",
+      "name": "hide-routine-tool-rows",
+      "source": "./hide-routine-tool-rows",
       "description": "Quiet transcript display: hides routine tool rows so the transcript shows what matters"
     },
     {
@@ -40,8 +40,8 @@
       "description": "Changing and checking the Claude configuration: how the repos deploy, the health check, the memory permanence guard and the deploy-drift guard"
     },
     {
-      "name": "plugin-overrides",
-      "source": "./plugin-overrides",
+      "name": "override-plugin-instructions",
+      "source": "./override-plugin-instructions",
       "description": "Add your own instructions to skills and agents of other plugins, from a project, a local file or a plugin's overrides folder"
     },
     {
@@ -50,13 +50,13 @@
       "description": "Claude in Chrome diagnostics: finds why the extension is not connected (host clash, account mismatch, automation-only Chrome), applies the reversible fixes, and adds the fix for each recurring extension error"
     },
     {
-      "name": "rules-matcher",
-      "source": "./rules-matcher",
+      "name": "match-work-to-rules",
+      "source": "./match-work-to-rules",
       "description": "Matches a diff, a command or a ticket against a pack of rule files and says which files a reader has not read since they changed"
     },
     {
-      "name": "domain-guard",
-      "source": "./domain-guard",
+      "name": "fence-work-by-domain",
+      "source": "./fence-work-by-domain",
       "description": "Keeps each session's writes inside the domain it started in, from the domains that installed plugins declare, and keeps every domain's words out of repos it does not own"
     }
   ],

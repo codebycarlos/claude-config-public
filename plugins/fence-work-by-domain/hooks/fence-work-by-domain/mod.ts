@@ -1,4 +1,4 @@
-// The domain-guard mod: puts a call that writes outside the domain the session started in to the
+// The domain guard mod: puts a call that writes outside the domain the session started in to the
 // person, in the engine's own permission dialog, whether the main session or a subagent made it. The domains come from the
 // `domain.json` files of the enabled plugins (domains.ts); the engine calls reach the machine through
 // `$`, and the verdict itself lives in guard.ts, which knows nothing about the engine.

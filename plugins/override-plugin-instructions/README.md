@@ -1,4 +1,4 @@
-# plugin-overrides
+# override-plugin-instructions
 
 Adds your own instructions to a skill or agent in another plugin, without forking it. The shared plugin keeps its text, and yours arrives with it when the skill or agent runs.
 

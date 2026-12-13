@@ -26,11 +26,11 @@ version changes.
 | `guard-github-commands` | public | Bash command guards, push, merge and PR-text guards |
 | `design-ui-mockups` | public | mockups, Figma motion, UI proof and previews |
 | `fix-chrome-extension-connection` | public | the Chrome connection diagnosis skill and its mod |
-| `plugin-overrides` | public | your own additions to another plugin's skills and agents, from a project, a local file or a plugin's `overrides/` folder |
-| `rules-matcher` | public | the rule-pack matcher and its freshness check |
-| `domain-guard` | public | the domain fence: reads each plugin's `domain.json`, refuses writes across domains in both directions |
+| `override-plugin-instructions` | public | your own additions to another plugin's skills and agents, from a project, a local file or a plugin's `overrides/` folder |
+| `match-work-to-rules` | public | the rule-pack matcher and its freshness check |
+| `fence-work-by-domain` | public | the domain fence: reads each plugin's `domain.json`, refuses writes across domains in both directions |
 | `open-diffs-in-zed` | public | the open-in-zed skill and the open-zed-diff tool |
-| `quiet-transcript-display` | public | the quiet transcript display mod |
+| `hide-routine-tool-rows` | public | the quiet transcript display mod |
 | `wrap-typescript-language-server` | public | the language server heap-cap wrapper |
 | `maintain-agent-config` | public | this skill, the health check, the memory guard and the deploy guard |
 | a domain's plugin | that domain's own repo, one per domain | that domain's skills, guards and rules, loaded only in its folders |
@@ -266,4 +266,4 @@ When a new rule fires on one of his writing samples, reword the sample to pass a
 - Terminal Claude and the Desktop app share the default `~/.claude` and one login. Do not split them with `CLAUDE_CONFIG_DIR`, since nodeterm expects the default directory, and leave it unset for normal use.
 - The work account runs in nodeterm as a managed account with its own `CLAUDE_CONFIG_DIR`, an empty folder that needs `settings.json`, `settings.local.json`, `keybindings.json`, `agents/` and `projects/` symlinked to `~/.claude`, or sessions there run with no hooks, agents, skills or memory. Never stop nodeterm setting `CLAUDE_CONFIG_DIR`, which would run work on the personal login. When hooks, skills or memory seem missing in a nodeterm session, run `echo $CLAUDE_CONFIG_DIR` and check those links. A newly added nodeterm account needs the same links.
 - Nodeterm's "Share ~/.claude/skills" toggle (Settings, Accounts) links each folder of `~/.claude/skills` into the managed account's `skills/` on every sync, so a new skill needs nothing more. When the toggle is found off (`shareSystemSkills` in `~/Library/Application Support/node-terminal/settings.json`), link the skills by hand into that account's `skills/` folder, which stays a real folder because it also holds nodeterm's own skills. Turning the toggle off removes every link, hand-made ones included.
-- The `quiet-transcript-display` mod cannot hide the rows printed after a compaction ("Read <path> (N lines)", "Referenced file", "Skills restored"): no `ui.render` component covers them. When he reports transcript noise, check whether the rows are those, and re-grep `RenderComponent` in the current build's types before saying it cannot be done, since a new build may add one.
+- The `hide-routine-tool-rows` mod cannot hide the rows printed after a compaction ("Read <path> (N lines)", "Referenced file", "Skills restored"): no `ui.render` component covers them. When he reports transcript noise, check whether the rows are those, and re-grep `RenderComponent` in the current build's types before saying it cannot be done, since a new build may add one.

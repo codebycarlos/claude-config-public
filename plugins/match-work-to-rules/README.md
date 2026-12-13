@@ -1,4 +1,4 @@
-# rules-matcher
+# match-work-to-rules
 
 Tells a plugin which rules apply to a change. Give it a diff, a command or a ticket, and it returns the rule files that match and which of them the session has not read since they last changed.
 
@@ -20,7 +20,7 @@ A row matches when any one of its triggers matches. A change to `app/models/user
 ## Try it in three steps
 
 1. Put a `rules-pack.json` next to your tables (see the [example pack](example-pack/)).
-2. List your data plugin and `rules-matcher` under `dependencies` in your plugin's `plugin.json`.
+2. List your data plugin and `match-work-to-rules` under `dependencies` in your plugin's `plugin.json`.
 3. Call `$.rules.match` from a hook and act on what it returns.
 
 ```ts

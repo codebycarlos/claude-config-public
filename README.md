@@ -11,11 +11,11 @@ Claude Code plugins for writing like a colleague, following git and ticket conve
 | [`maintain-agent-config`](plugins/maintain-agent-config/README.md) | The deploy, health check and lint scripts, and the skills for changing a setup |
 | [`design-ui-mockups`](plugins/design-ui-mockups/README.md) | Mocks up a feature on a design canvas, and matches a Figma animation in code |
 | [`fix-chrome-extension-connection`](plugins/fix-chrome-extension-connection/README.md) | Diagnoses and fixes Claude in Chrome connection failures |
-| [`plugin-overrides`](plugins/plugin-overrides/README.md) | Your own instructions for a skill or agent in another plugin, without forking it |
-| [`rules-matcher`](plugins/rules-matcher/README.md) | Matches work against a pack of rule files and reports the ones not read since they changed |
-| [`domain-guard`](plugins/domain-guard/README.md) | Keeps a session's writes inside the domain it started in |
+| [`override-plugin-instructions`](plugins/override-plugin-instructions/README.md) | Your own instructions for a skill or agent in another plugin, without forking it |
+| [`match-work-to-rules`](plugins/match-work-to-rules/README.md) | Matches work against a pack of rule files and reports the ones not read since they changed |
+| [`fence-work-by-domain`](plugins/fence-work-by-domain/README.md) | Keeps a session's writes inside the domain it started in |
 | [`open-diffs-in-zed`](plugins/open-diffs-in-zed/README.md) | Opens a diff or a file in Zed |
-| [`quiet-transcript-display`](plugins/quiet-transcript-display/README.md) | Hides routine tool rows in the transcript |
+| [`hide-routine-tool-rows`](plugins/hide-routine-tool-rows/README.md) | Hides routine tool rows in the transcript |
 | [`wrap-typescript-language-server`](plugins/wrap-typescript-language-server/README.md) | Caps the Node heap of the TypeScript language server |
 
 Each plugin's README is short and links to a `docs/` folder with the details.

@@ -1,4 +1,4 @@
-# quiet-transcript-display
+# hide-routine-tool-rows
 
 Hides routine tool rows, such as reads and searches, from the transcript.
 

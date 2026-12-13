@@ -6,7 +6,7 @@ For anyone who wants to ship a set of rules as a data plugin. A pack holds files
 
 1. Add `rules-pack.json`, the index files and the rule files to a plugin.
 2. Keep the pack free of code. The plugin holds data only, so it needs no hooks.
-3. In the consumer's `plugin.json`, list the data plugin and `rules-matcher` under `dependencies`, as `name@marketplace` when they come from another marketplace.
+3. In the consumer's `plugin.json`, list the data plugin and `match-work-to-rules` under `dependencies`, as `name@marketplace` when they come from another marketplace.
 4. Call `discover` and `loadPack` once per session and keep the pack, since the indexes change only when the plugin is updated.
 
 ## The pack

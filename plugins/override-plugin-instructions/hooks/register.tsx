@@ -55,7 +55,7 @@ export const register: Register = on => {
     const text = found ? await build(io, sources, 'skills', found.plugin, found.name) : null
     return text ? { ...out, text: `${out.text}\n\n${text}` } : out
   }).catch(($, e, next) => {
-    $.ui.toast(`plugin-overrides: could not read the overrides for the ${e.skill} skill, so it ran without them.`)
+    $.ui.toast(`override-plugin-instructions: could not read the overrides for the ${e.skill} skill, so it ran without them.`)
     return next(e)
   })
 
@@ -66,6 +66,6 @@ export const register: Register = on => {
     const text = found ? await build(io, sources, 'agents', found.plugin, found.name) : null
     return next(text ? { ...e, prompt: `${text}\n\n${e.prompt}` } : e)
   }).catch(($, e) => ({
-    deny: `plugin-overrides could not read the overrides for the ${e.subagentType} agent, so it was not started.`,
+    deny: `override-plugin-instructions could not read the overrides for the ${e.subagentType} agent, so it was not started.`,
   }))
 }
