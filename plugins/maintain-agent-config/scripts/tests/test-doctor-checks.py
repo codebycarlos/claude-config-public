@@ -9,6 +9,7 @@ import json
 import os
 import sys
 import tempfile
+import time
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -81,8 +82,11 @@ with tempfile.TemporaryDirectory() as tmp:
     (cache / "market-a" / "real" / "1.0.0").mkdir(parents=True)
     check("a cache holding only the current version passes", doctor.cache_folders_current(ctx), [])
     (cache / "market-a" / "real" / "0.9.0").mkdir()
+    check("an old version folder from today is left for running sessions", doctor.cache_folders_current(ctx), [])
+    stale = time.time() - 3 * 24 * 3600
+    os.utime(cache / "market-a" / "real" / "0.9.0", (stale, stale))
     found = doctor.cache_folders_current(ctx)
-    check("an old version folder beside the current one fails", len(found), 1)
+    check("an old version folder beside the current one fails after two days", len(found), 1)
     check("the old version failure is not a WARN line", found[0].startswith("WARN "), False)
     (cache / "market-a" / "real" / "0.9.0").rmdir()
     (cache / "market-a" / "gone" / "1.0.0").mkdir(parents=True)

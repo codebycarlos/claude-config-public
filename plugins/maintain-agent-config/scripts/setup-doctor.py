@@ -767,12 +767,24 @@ def cache_folders_current(ctx):
             if folder.name not in current:
                 problems.append(f"{market}/{folder.name} has no plugin folder behind it: rm -r {folder}")
                 continue
-            old = sorted(v.name for v in folder.iterdir() if v.is_dir() and v.name != versions.get((market, folder.name)))
+            keep = versions.get((market, folder.name))
+            old = sorted(v.name for v in folder.iterdir() if is_dead_version(v, keep))
             if old:
-                keep = versions.get((market, folder.name))
                 problems.append(f"{market}/{folder.name} keeps {len(old)} old version folder(s) beside {keep}: "
                                 f"find {folder} -mindepth 1 -maxdepth 1 -not -name {keep} -exec rm -r {{}} + once no session runs them")
     return problems
+
+
+CACHE_GRACE_SECONDS = 2 * 24 * 3600
+
+
+def is_dead_version(folder, current):
+    """An old version folder stays for two days, since a running session may still load its hooks."""
+    if folder.name == current:
+        return False
+    if not folder.is_dir():
+        return False
+    return time.time() - folder.stat().st_mtime > CACHE_GRACE_SECONDS
 
 
 @check("deploy", "no old copy of a file that moved into a plugin is left in the config dir")
