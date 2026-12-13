@@ -1,5 +1,5 @@
 import { expect, test } from 'claude-code/testing'
-import { policyOf, readPolicy } from './policy'
+import { policyOf, readOwnership, readPolicy } from './policy'
 import { HOME, ROOT } from './fixture'
 
 const FULL = {
@@ -82,4 +82,20 @@ test('the reader returns an empty policy when nothing is declared or the list ca
     throw new Error('ENOENT')
   }
   expect(await readPolicy(broken)).toEqual({})
+})
+
+const LISTED = { acme: { name: 'acme', folders: [`${ROOT}/acme`], plugins: ['tool@m'] }, zeta: { name: 'zeta', folders: [`${ROOT}/zeta`] } }
+
+test('a plugin the owning domain lists is owned', async () => {
+  expect(await readOwnership(engine(`${ROOT}/acme`, LISTED), 'tool@m')).toEqual({ declared: true, owned: true })
+})
+
+test('a plugin another domain lists is declared and not owned, in another domain and in no domain', async () => {
+  expect(await readOwnership(engine(`${ROOT}/zeta`, LISTED), 'tool@m')).toEqual({ declared: true, owned: false })
+  expect(await readOwnership(engine(`${ROOT}/other`, LISTED), 'tool@m')).toEqual({ declared: true, owned: false })
+})
+
+test('a plugin no domain lists is not declared', async () => {
+  expect(await readOwnership(engine(`${ROOT}/acme`, LISTED), 'free@m')).toEqual({ declared: false, owned: false })
+  expect(await readOwnership(engine(`${ROOT}/acme`, {}), 'tool@m')).toEqual({ declared: false, owned: false })
 })

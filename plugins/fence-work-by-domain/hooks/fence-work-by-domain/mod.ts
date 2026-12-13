@@ -7,7 +7,7 @@ import type { Register } from 'claude-code'
 import { UNOWNED, discover, pick } from './domains'
 import { bashWrites, mcpWrite, verdict } from './guard'
 import type { Io } from './guard'
-import { readPolicy } from './policy'
+import { readOwnership, readPolicy } from './policy'
 import { dirname, basename, isAbs, join, normpath } from './posix'
 
 type Engine = any
@@ -172,6 +172,15 @@ const POLICY_SPEC = {
   isDeferred: false,
 }
 
+export const OWNS_TOOL = 'mcp__fence-work-by-domain__owns'
+
+const OWNS_SPEC = {
+  name: 'owns',
+  description: "Whether a plugin (name@marketplace) is listed by a domain declaration, and whether the domain that owns this session's start folder lists it, as JSON: {declared, owned}.",
+  inputSchema: { type: 'object', properties: { plugin: { type: 'string' } }, required: ['plugin'] },
+  isDeferred: false,
+}
+
 export function domainGuard(on: Parameters<Register>[0]): void {
   // The call runs and the warning rides on its result. A call a plugin issues (`$.tool.call`) shows
   // its issuer no context, so a crossing one is refused outright.
@@ -190,7 +199,9 @@ export function domainGuard(on: Parameters<Register>[0]): void {
   }) as never)
   on('session.start', (async ($: Engine, e: Record<string, unknown>, next: any) => {
     await $.tool.register(POLICY_SPEC)
+    await $.tool.register(OWNS_SPEC)
     return next(e)
   }) as never)
   on('tool.run', { tool: POLICY_TOOL } as never, (async ($: Engine) => ({ result: JSON.stringify(await readPolicy($)) })) as never).catch((async () => ({ result: '{}' })) as never)
+  on('tool.run', { tool: OWNS_TOOL } as never, (async ($: Engine, e: Record<string, unknown>) => ({ result: JSON.stringify(await readOwnership($, String(e.plugin ?? ''))) })) as never).catch((async () => ({ result: '{"declared":false,"owned":false}' })) as never)
 }

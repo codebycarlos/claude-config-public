@@ -79,3 +79,22 @@ export async function readPolicy($: Engine): Promise<Policy> {
   if ('problem' in chosen) return {}
   return chosen.declaration ? policyOf(chosen.declaration.data) : {}
 }
+
+export type Ownership = { declared: boolean; owned: boolean }
+
+function lists(data: Record<string, unknown>, key: string): boolean {
+  return Array.isArray(data.plugins) && data.plugins.includes(key)
+}
+
+/** Whether any domain lists the plugin (`name@marketplace`), and whether the domain owning the session's start folder does. */
+export async function readOwnership($: Engine, key: string): Promise<Ownership> {
+  const cwd: string = await $.session.cwd()
+  const start: string = (await $.env.get('CLAUDE_PROJECT_DIR')) || (await $.session.root()) || cwd
+  const found = await discover($)
+  if (found.failure) return { declared: false, owned: false }
+  const declared = found.declarations.some(d => !d.shared && lists(d.data, key))
+  if (!declared) return { declared: false, owned: false }
+  const chosen = await pick(await ioFor($, cwd, false), found.declarations, start)
+  const owned = !('problem' in chosen) && chosen.declaration !== undefined && lists(chosen.declaration.data, key)
+  return { declared: true, owned }
+}

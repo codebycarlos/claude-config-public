@@ -79,6 +79,8 @@ The reader is `readPolicy($)` in `hooks/fence-work-by-domain/policy.ts` of this 
 
 Another installed plugin cannot import the reader, so the plugin also registers a tool. Call `mcp__fence-work-by-domain__policy` with no input through `$.tool.call`. It returns the policy as a JSON string: the owning domain's, or `{}` for a session in no domain. A plugin that finds the tool missing treats it as an empty policy.
 
+A plugin that should act only in its own domain calls `mcp__fence-work-by-domain__owns` with `{ "plugin": "name@marketplace" }`. It returns `{"declared": ..., "owned": ...}` as a JSON string: `declared` says some domain lists the plugin in `plugins`, and `owned` says the domain that owns the session's start folder lists it. A plugin that is declared and not owned has no business in this session. One that is not declared, or a missing tool, means no domain claims it, so it acts as before.
+
 ## An example with two domains
 
 ```json
