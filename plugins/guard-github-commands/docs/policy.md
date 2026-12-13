@@ -1,6 +1,6 @@
 # Policy
 
-The guards carry mechanisms. The rules about how a team works come from the declaration of the domain that owns the session's start folder, in its `policy` section. The domain-declaration guide of the plugin that reads the declarations describes the declaration and the layout of the policy.
+These guards carry mechanisms only. How a team works comes from the `policy` section of the declaration for the domain that owns the session's start folder, and the guide in the plugin that reads declarations describes its layout.
 
 A session in a folder no domain owns has an empty policy, and a domain that declares none has the same. Every key is optional, and an absent key means no rule: each guard below does nothing until a domain asks for it.
 
