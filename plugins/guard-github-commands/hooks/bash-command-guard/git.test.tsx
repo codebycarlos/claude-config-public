@@ -77,11 +77,14 @@ test('a commit without the switch refuses a ticket key', async ($, on) => {
 })
 
 const DOGFOOD = {
-  cwd: '/work/claude-config-public',
-  files: { '/work/claude-config-public/WRITING.md': 'x' },
+  cwd: '/work/setup',
+  files: {
+    '/work/setup/WRITING.md': 'x',
+    '/home/tester/.claude/settings.json': JSON.stringify({ extraKnownMarketplaces: { setup: { source: { source: 'directory', path: '/work/setup/plugins' } } } }),
+  },
   proc: (argv: readonly string[]) => {
     if (argv.includes('--show-toplevel')) {
-      return { stdout: '/work/claude-config-public' }
+      return { stdout: '/work/setup' }
     }
     if (argv.includes('--cached')) {
       return { stdout: 'WRITING.md\nhooks/a.py' }
@@ -97,7 +100,7 @@ test('a commit staging a config instruction file with slopcheck hits is refused'
   expect(result.deny).toMatch(/^1 confirmed slopcheck hit in the instruction files this commit stages\./)
   expect(result.deny).toMatch(/WRITING\.md:3 a banned phrase/)
   expect(slopCalls).toHaveLength(1)
-  expect(slopCalls[0].file).toBe('/work/claude-config-public/WRITING.md')
+  expect(slopCalls[0].file).toBe('/work/setup/WRITING.md')
 })
 
 test('a commit staging a config instruction file warns and goes ahead when the slopcheck tool is missing', async ($, on) => {

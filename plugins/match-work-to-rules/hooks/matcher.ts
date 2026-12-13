@@ -32,10 +32,13 @@ export class RulesError extends Error {
   }
 }
 
+// A regex token is written between slashes, and its body has no bare slash outside a character class: `/etc/x/` has one, so it stays a glob.
+const REGEX_TOKEN = /^\/(?:\[(?:[^\]\\]|\\[\s\S])*\]|[^/\\[]|\\[\s\S])+\/m?$/
+
 export function tokenType(token: string): RulesTokenType | undefined {
   if (token === 'always') return 'always'
   if (token === 'none') return 'none'
-  if (/^\/[\s\S]+\/m?$/.test(token)) return 'diff-regex'
+  if (REGEX_TOKEN.test(token)) return 'diff-regex'
   if (token.startsWith('$ ')) return token.slice(2).trim() ? 'cmd' : undefined
   const ticket = /^(label|project|area|type):\s*\S/.exec(token)
   if (ticket) return `ticket-${ticket[1]}` as RulesTokenType
@@ -156,8 +159,7 @@ export async function loadPack(read: (path: string) => Promise<string>, root: st
 }
 
 const isAddedLine = (l: string) => l.startsWith('+') && !l.startsWith('+++ ')
-const isContextLine = (l: string) => l.startsWith(' ')
-const fileLines = (patch: string) => patch.split('\n').filter(l => isAddedLine(l) || isContextLine(l)).map(l => l.slice(1))
+const fileLines = (patch: string) => patch.split('\n').filter(isAddedLine).map(l => l.slice(1))
 const looksLikePath = (line: string) => line !== '' && !line.includes(' ') && /[./]/.test(line)
 const isFileEntry = (item: unknown): item is { filename: string; patch?: string } => typeof item === 'object' && item !== null && 'filename' in item
 

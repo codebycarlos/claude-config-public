@@ -6,7 +6,7 @@ The guard starts from the folder the session began in and asks each declared dom
 
 - **One domain owns it:** that domain applies, and every other declaration becomes its fence.
 - **Two own it:** the higher `precedence` applies. With a tie, calls that write carry a warning that the guard could not tell.
-- **None owns it:** nothing is guarded, unless a declaration sets `deny_unowned_start`. Then writes carry a warning, except to scratch and from a `neutral_starts` folder.
+- **None owns it:** writes carry a warning that the session started in a folder no domain owns, except to scratch and from a `neutral_starts` folder. `deny_unowned_start: false` in any declaration turns this off, and a shared declaration cannot set it. Nothing is blocked.
 
 ## What it checks
 

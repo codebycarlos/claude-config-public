@@ -705,7 +705,7 @@ export const CASES: Case[] = [
     "expected": false
   },
   {
-    "name": "echo of a term into a neutral folder asks",
+    "name": "echo of a term into a neutral folder warns",
     "block": 2,
     "start": "@ROOT@/acme",
     "cwd": "@ROOT@/acme",
@@ -727,7 +727,7 @@ export const CASES: Case[] = [
     "expected": false
   },
   {
-    "name": "a heredoc carrying a term into a neutral folder asks",
+    "name": "a heredoc carrying a term into a neutral folder warns",
     "block": 2,
     "start": "@ROOT@/acme",
     "cwd": "@ROOT@/acme",
@@ -738,7 +738,7 @@ export const CASES: Case[] = [
     "expected": true
   },
   {
-    "name": "sed writing a term into a neutral folder asks",
+    "name": "sed writing a term into a neutral folder warns",
     "block": 2,
     "start": "@ROOT@/acme",
     "cwd": "@ROOT@/acme",
@@ -1201,7 +1201,7 @@ export const CASES: Case[] = [
     "expected": true
   },
   {
-    "name": "a loop reaching another folder asks",
+    "name": "a loop reaching another folder warns",
     "block": 2,
     "start": "@ROOT@/acme",
     "cwd": "@ROOT@/acme",
@@ -1234,7 +1234,7 @@ export const CASES: Case[] = [
     "expected": false
   },
   {
-    "name": "a push to another repo's URL asks",
+    "name": "a push to another repo's URL warns",
     "block": 2,
     "start": "@ROOT@/acme",
     "cwd": "@ROOT@/acme",
@@ -1245,7 +1245,7 @@ export const CASES: Case[] = [
     "expected": true
   },
   {
-    "name": "git pull in another repo asks",
+    "name": "git pull in another repo warns",
     "block": 2,
     "start": "@ROOT@/acme",
     "cwd": "@ROOT@/acme",
@@ -1256,7 +1256,7 @@ export const CASES: Case[] = [
     "expected": true
   },
   {
-    "name": "git checkout in another repo asks",
+    "name": "git checkout in another repo warns",
     "block": 2,
     "start": "@ROOT@/acme",
     "cwd": "@ROOT@/acme",
@@ -1289,7 +1289,7 @@ export const CASES: Case[] = [
     "expected": false
   },
   {
-    "name": "python writing through a literal variable asks",
+    "name": "python writing through a literal variable warns",
     "block": 2,
     "start": "@ROOT@/acme",
     "cwd": "@ROOT@/acme",
@@ -1311,7 +1311,7 @@ export const CASES: Case[] = [
     "expected": false
   },
   {
-    "name": "os.system with a literal command asks",
+    "name": "os.system with a literal command warns",
     "block": 2,
     "start": "@ROOT@/acme",
     "cwd": "@ROOT@/acme",
@@ -1322,7 +1322,7 @@ export const CASES: Case[] = [
     "expected": true
   },
   {
-    "name": "subprocess with a literal list asks",
+    "name": "subprocess with a literal list warns",
     "block": 2,
     "start": "@ROOT@/acme",
     "cwd": "@ROOT@/acme",

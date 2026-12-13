@@ -1,9 +1,10 @@
 import { expect, test } from 'claude-code/testing'
-import { appHookMarkers, appPluginKeys, comparable } from './logic'
+import { appHookMarkers, appPluginKeys, comparable, configRepoRoots } from './logic'
 
 const HOME = '/home/x'
 const files: Record<string, string> = {
-  [`${HOME}/Code/claude-config-public/WRITING.md`]: 'new rule',
+  [`${HOME}/Code/setup/WRITING.md`]: 'new rule',
+  [`${HOME}/.claude/settings.json`]: JSON.stringify({ extraKnownMarketplaces: { setup: { source: { source: 'directory', path: `${HOME}/Code/setup/plugins` } } } }),
   [`${HOME}/.claude/WRITING.md`]: 'old rule',
 }
 
@@ -94,4 +95,18 @@ test('settings.json compares equal when only an app-owned plugin key differs', (
   expect(comparable('settings.json', JSON.stringify(live), HOME, [], keys)).toBe(comparable('settings.json', JSON.stringify(repo), HOME, [], keys))
   expect(comparable('settings.json', JSON.stringify(live), HOME)).not.toBe(comparable('settings.json', JSON.stringify(repo), HOME))
   expect(appPluginKeys('not json')).toEqual([])
+})
+
+test('config repos come from the directory marketplaces settings registers', () => {
+  const settings = JSON.stringify({
+    extraKnownMarketplaces: {
+      a: { source: { source: 'directory', path: '/home/x/Code/one/plugins' } },
+      b: { source: { source: 'directory', path: '~/Code/two/plugins/' } },
+      c: { source: { source: 'directory', path: '/home/x/Code/app/engineering/mods' } },
+      d: { source: { source: 'github', path: 'o/r/plugins' } },
+    },
+  })
+  expect(configRepoRoots(settings, '/home/x')).toEqual(['/home/x/Code/one', '/home/x/Code/two'])
+  expect(configRepoRoots('not json', '/home/x')).toEqual([])
+  expect(configRepoRoots(undefined, '/home/x')).toEqual([])
 })

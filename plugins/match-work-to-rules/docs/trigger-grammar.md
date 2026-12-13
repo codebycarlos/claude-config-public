@@ -16,7 +16,9 @@ The tokens a trigger column accepts, and how each one matches.
 | `always` | `always` | all | every subject, even an empty diff |
 | `none` | `none` | all | never matches. A row that no diff, command or ticket triggers uses it, so the row still has a token |
 
-Ticket values compare case-insensitively. A regex only runs on files with a code suffix, and with `pathsOnly: true` in a diff subject (a name-only list, with no added text) a regex row matches by path and comes back with `unchecked: true`, so the consumer knows to check the diff.
+A token written between slashes is a regex, unless an unescaped slash sits in its body outside a character class. `/etc/x/` is therefore a glob, and `/a\/b/` and `/[/]x/` stay regexes. A regex tests added lines only. A line already in the file, shown as context in the diff, never triggers it.
+
+Ticket values compare case-insensitively. A regex only runs on files with a code suffix (`.ts`, `.tsx`, `.js`, `.jsx`, `.mjs`, `.cjs`, `.rb`, `.erb`, `.rake`, `.scss`, `.css`, `.html`, `.vue`, `.cs`, `.ps1` and `.py`; a diff subject's `codeSuffixes` replaces the list), and with `pathsOnly: true` in a diff subject (a name-only list, with no added text) a regex row matches by path and comes back with `unchecked: true`, so the consumer knows to check the diff.
 
 ### Git global flags
 

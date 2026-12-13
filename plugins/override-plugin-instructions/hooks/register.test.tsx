@@ -100,3 +100,19 @@ test('an unreadable plugin list leaves only the project file', async ($, on) => 
   expect(out.text).toContain('PROJECT-SHIP')
   expect(out.text).not.toContain('TEAM-SHIP')
 })
+
+test('overrides held only by a disabled plugin come with a warning and no override text', async ($, on) => {
+  wire($, on, files({ '/cache/off/overrides/pr/skills/lonely/SKILL.md': 'OFF-LONELY' }))
+  const out = await skillCall($, 'pr:lonely')
+  expect(out.text).toContain('off@m holds overrides for the pr:lonely skill')
+  expect(out.text).toContain('installed and disabled')
+  expect(out.text).not.toContain('OFF-LONELY')
+})
+
+test('an agent whose overrides sit in a disabled plugin is spawned with the warning ahead of its task', async ($, on) => {
+  const spawned: string[] = []
+  wire($, on, files({ '/cache/off/overrides/pr/agents/lonely.md': 'OFF-LONELY' }), spawned)
+  await $.agent.spawn({ prompt: 'TASK', subagentType: 'pr:lonely' } as never)
+  expect(spawned[0]).toMatch(/^override-plugin-instructions: off@m holds overrides for the pr:lonely agent[^]*\n\nTASK$/)
+  expect(spawned[0]).not.toContain('OFF-LONELY')
+})

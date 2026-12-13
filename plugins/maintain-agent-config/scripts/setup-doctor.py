@@ -29,10 +29,11 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import app_hooks  # noqa: E402
+from config_repos import marketplace_name, personal_repo, repo_holding  # noqa: E402
 from settings_example import public_example
 
 HERE = Path(__file__).resolve().parents[3]
-DEFAULT_REPO = HERE if (HERE / ".git").exists() else Path.home() / "Code" / "claude-config-public"
+DEFAULT_REPO = HERE if (HERE / ".git").exists() else (repo_holding("maintain-agent-config") or HERE)
 
 VOLATILE_SETTINGS_KEYS = ("model", "effortLevel", "feedbackSurveyState")
 # Paths the deploy copies, so an untracked file matching one of these is a file
@@ -67,7 +68,7 @@ class Ctx:
     def __init__(self, args):
         self.config = Path(args.config_dir).expanduser()
         self.repo = Path(args.repo).expanduser()
-        private = Path(args.private).expanduser() if args.private else self.repo.parent / "claude-config-private"
+        private = Path(args.private).expanduser() if args.private else personal_repo(self.repo)
         self.private = private if private.is_dir() else None
         self._deploy = None
         self.roots = [r for r in (self.repo, *self.halves()) if (r / ".git").exists()]
@@ -86,15 +87,15 @@ class Ctx:
             mod = importlib.util.module_from_spec(spec)
             spec.loader.exec_module(mod)
             mod.REPO = self.repo
-            mod.PRIVATE = self.private or (self.repo.parent / "claude-config-private")
+            mod.PRIVATE = self.private or personal_repo(self.repo)
             self._deploy = mod
         return self._deploy.halves()
 
     def market_names(self):
         """Marketplace name for each repo root, from the private settings.json."""
-        names = {self.repo: "claude-config-public"}
+        names = {self.repo: marketplace_name(self.repo, self.repo.name)}
         if self.private:
-            names[self.private] = "claude-config-private"
+            names[self.private] = marketplace_name(self.private, self.private.name)
         text = read_text(self.private / "settings.json") if self.private else None
         try:
             specs = (json.loads(text or "{}").get("extraKnownMarketplaces") or {}).items()
@@ -117,7 +118,7 @@ class Ctx:
             mod = importlib.util.module_from_spec(spec)
             spec.loader.exec_module(mod)
             mod.LIVE = self.config
-            mod.PRIVATE = self.private or (self.repo.parent / "claude-config-private")
+            mod.PRIVATE = self.private or personal_repo(self.repo)
             self._guard = mod
         return self._guard
 
@@ -680,7 +681,7 @@ def plugin_cache_current(ctx):
     problems = []
     markets = ctx.market_names()
     for root, name, plugin in ctx.plugin_dirs():
-        key = f"{name}@{markets.get(root, 'claude-config-private')}"
+        key = f"{name}@{markets.get(root) or marketplace_name(root, root.name)}"
         entries = installed.get(key)
         if not entries:
             problems.append(f"{key} is not installed: run the deploy")
@@ -1050,8 +1051,8 @@ def ancestor_node_modules(ctx):
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--config-dir", default="~/.claude")
-    ap.add_argument("--repo", default=str(DEFAULT_REPO), help="the public claude-config-public checkout")
-    ap.add_argument("--private", help="the private half; defaults to the sibling claude-config-private")
+    ap.add_argument("--repo", default=str(DEFAULT_REPO), help="the public config checkout")
+    ap.add_argument("--private", help="the personal half; defaults to the sibling repo that holds settings.json")
     ap.add_argument("--account", help="the email the CLI should be signed in as")
     ap.add_argument("--only", nargs="*", choices=sorted({g for g, _t, _f in CHECKS}))
     ap.add_argument("--quiet", action="store_true", help="print failures and skips only")
@@ -1059,7 +1060,7 @@ def main():
 
     ctx = Ctx(args)
     if not (ctx.repo / ".git").exists():
-        print(f"no claude-config-public repo at {ctx.repo}; pass --repo", file=sys.stderr)
+        print(f"no config repo at {ctx.repo}; pass --repo", file=sys.stderr)
         return 2
 
     failed = skipped = 0

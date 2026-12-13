@@ -30,12 +30,12 @@ test('a session in zeta fences acme words, with no change to the zeta declaratio
   expect(await run([ACME, ZETA], 'zeta', 'git commit -m "zeta rollout"')).toBe(false)
 })
 
-test('either domain refuses a write into the other domain repo', async () => {
+test('either domain warns on a write into the other domain repo', async () => {
   expect(await run([ACME, ZETA], 'acme', 'touch x', 'zeta')).toBe(true)
   expect(await run([ACME, ZETA], 'zeta', 'touch x', 'acme')).toBe(true)
 })
 
-test('either domain refuses branch names, tags and pull request text with the other words', async () => {
+test('either domain warns on branch names, tags and pull request text with the other words', async () => {
   for (const start of ['acme', 'zeta']) {
     const word = start === 'acme' ? 'zeta' : 'acme'
     expect(await run([ACME, ZETA], start, `git checkout -b ${word}-fix`)).toBe(true)
@@ -77,12 +77,24 @@ test('a declaration that owns no folder is a problem naming its plugin', async (
   expect('problem' in chosen && chosen.problem).toMatch(/^empty-data: it lists no folder/)
 })
 
-test('a start folder no domain owns is refused when any declaration asks, with neutral starts from all', async () => {
-  const strict = decl('strict-data', { ...zetaData, deny_unowned_start: true, neutral_starts: [`${ROOT}/setup`] })
-  const write = (start: string) => run([ACME, strict], start.replace(`${ROOT}/`, ''), 'touch x', start.replace(`${ROOT}/`, ''))
+test('a write from a start folder no domain owns carries a warning by default, with neutral starts from all', async () => {
+  const withSetup = decl('setup-data', { ...zetaData, neutral_starts: [`${ROOT}/setup`] })
+  const write = (start: string) => run([ACME, withSetup], start.replace(`${ROOT}/`, ''), 'touch x', start.replace(`${ROOT}/`, ''))
   expect(await write(`${ROOT}/other`)).toBe(true)
   expect(await write(`${ROOT}/setup`)).toBe(false)
-  expect(await run([ACME, ZETA], 'other', 'touch x')).toBe(false)
+  expect(await run([ACME, ZETA], 'other', 'touch x')).toBe(true)
+})
+
+test('deny_unowned_start false in any declaration turns the unowned-start warning off', async () => {
+  const quiet = decl('quiet-data', { ...zetaData, deny_unowned_start: false })
+  expect(await run([ACME, quiet], 'other', 'touch x')).toBe(false)
+  expect(await run([ACME, ZETA], 'other', 'touch x')).toBe(true)
+})
+
+test('a session started in an owned folder is unaffected by the unowned-start setting', async () => {
+  const quiet = decl('quiet-data', { ...zetaData, deny_unowned_start: false })
+  expect(await run([ACME, quiet], 'acme', `touch ${ROOT}/other/x`, 'acme')).toBe(true)
+  expect(await run([ACME, ZETA], 'acme', 'touch x', 'acme')).toBe(false)
 })
 
 // A stand-in for the engine's `$`: discover reads only the environment, files and settings.
@@ -138,7 +150,7 @@ const BARE = decl('bare-data', bare)
 const SHARED = decl('shared-data', { name: 'shared', shared: true, neutral_folders: [`${ROOT}/other`], neutral_repos: ['me/tools'], neutral_starts: [`${ROOT}/setup`] }, 0)
 const shared = { ...SHARED, shared: true }
 
-test('without a shared declaration a write into a folder only it lists is refused', async () => {
+test('without a shared declaration a write into a folder only it lists carries a warning', async () => {
   expect(await run([BARE], 'acme', 'touch x', 'other')).toBe(true)
 })
 
@@ -147,7 +159,7 @@ test('a shared declaration makes its neutral folders neutral for every domain', 
   expect(await run([BARE, ZETA, shared], 'zeta', 'touch x', 'other')).toBe(false)
 })
 
-test('a neutral folder from a shared declaration still refuses the domain terms', async () => {
+test('a neutral folder from a shared declaration still warns on the domain terms', async () => {
   expect(await run([BARE, shared], 'acme', 'echo AC-12 >> @ROOT@/other/a'.replaceAll('@ROOT@', ROOT), 'acme')).toBe(true)
   expect(await run([BARE, shared], 'acme', 'echo hello >> @ROOT@/other/a'.replaceAll('@ROOT@', ROOT), 'acme')).toBe(false)
 })
@@ -165,20 +177,20 @@ test('a shared declaration that lists folders, repos, servers or terms is a prob
   }
 })
 
-test('discover reads a shared declaration with no folders, and refuses one that owns something', async () => {
+test('discover reads a shared declaration with no folders, and rejects one that owns something', async () => {
   const $ = machine({ [LIST]: installed('s@m', 'o@m'), '/p/s/domain.json': JSON.stringify({ shared: true, neutral_folders: ['/n'] }), '/p/o/domain.json': JSON.stringify({ shared: true, folders: ['/x'] }) }, { 's@m': true, 'o@m': true })
   const found = await discover($)
   expect(found.declarations.map(d => [d.plugin, d.shared])).toEqual([['s', true]])
   expect(found.problems[0]).toMatch(/^o@m: domain.json cannot be used: a shared declaration may only list neutral entries/)
 })
 
-test('an unreadable shared declaration is a problem, so the call asks', async () => {
+test('an unreadable shared declaration is a problem, so the call warns', async () => {
   const $ = machine({ [LIST]: installed('s@m'), '/p/s/domain.json': '{ nope' }, { 's@m': true })
   expect((await discover($)).problems[0]).toMatch(/^s@m: domain.json cannot be read/)
 })
 
 test('neutral starts from a shared declaration apply when no domain owns the start folder', async () => {
-  const strict = decl('strict-data', { ...zetaData, deny_unowned_start: true })
+  const strict = decl('strict-data', { ...zetaData })
   const at = (start: string) => run([ACME, strict, shared], start, 'touch x', start)
   expect(await at('setup')).toBe(false)
   expect(await at('other')).toBe(true)

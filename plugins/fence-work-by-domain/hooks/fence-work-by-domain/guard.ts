@@ -1,19 +1,19 @@
 // Keep one domain's work inside that domain.
 //
-// The engine acts only in a session started inside a domain, and does nothing anywhere else
-// unless a declaration asks it to refuse such sessions. Inside a domain it enforces:
+// Inside a domain the engine warns about every write that leaves it. A session started in a folder
+// no domain owns gets the same warnings, unless a declaration turns that off. Inside a domain it checks:
 //
 // 1. Files, repos and connectors are written only when the domain owns them, they are scratch, or
 //    the domain lists them as neutral.
 // 2. A neutral folder or repo never receives text carrying the domain's terms.
-// 3. Text carrying another domain's terms is refused for any target that domain does not own.
+// 3. Text carrying another domain's terms is warned about for any target that domain does not own.
 //
 // A declaration is a `domain.json` at the root of a plugin. Its fields, every one optional except
 // `folders`:
 //
 //   name             the domain's name, for messages; the plugin name when absent
 //   precedence       a whole number, 0 when absent; when two domains own the start folder, the
-//                    higher one applies and a tie refuses
+//                    higher one applies and a tie leaves the guard unable to tell, so it warns
 //   folders          paths and globs the domain owns; a git worktree whose common dir sits in one
 //                    belongs to it too
 //   scratch          paths its sessions may write anything into
@@ -23,11 +23,10 @@
 //   neutral_servers  MCP servers its sessions may also write to
 //   neutral_folders  paths its sessions may write into without the terms
 //   neutral_repos    GitHub owner/name globs, the same
-//   neutral_starts   start folders no domain owns that the engine leaves alone when
-//                    deny_unowned_start is true
-//   deny_unowned_start  true in any declaration refuses writes from a session started in a
-//                    folder no domain owns, except a neutral start folder and scratch; off when
-//                    absent
+//   neutral_starts   start folders no domain owns that the engine leaves alone
+//   deny_unowned_start  a session started in a folder no domain owns warns on a write, except a
+//                    neutral start folder and scratch; `false` in any declaration turns that
+//                    off, absent leaves it on. Nothing is blocked either way
 //   terms            case-insensitive regexes, matched as whole words
 //
 // A declaration with `"shared": true` is another kind: it lists only the four neutral_* fields, owns
@@ -35,7 +34,7 @@
 //
 // A path both owned and neutral is neutral: the domain's terms stay out of it. The terms, folders
 // and repos of every other declared domain are that domain's fence: text carrying one of its terms
-// is refused for any target it does not own, and for a target whose owner cannot be told.
+// is warned about for any target it does not own, and for a target whose owner cannot be told.
 // Other fields in a declaration belong to the plugin that ships it and are ignored here.
 //
 // The library has no engine calls: every read of the machine goes through `Io`, so the mod binds it
@@ -1260,7 +1259,7 @@ async function writeCrosses(d: Domain, io: Io, write: Write): Promise<boolean> {
   return !mine
 }
 
-/** A write from a session started where no domain applies, when the data asks to refuse those. */
+/** A write from a session started where no domain applies, unless the data turns that warning off. */
 async function unownedWrites(d: Domain, io: Io, payload: Payload): Promise<boolean> {
   const { tool, input } = payload
   if (under(io, await expand(io, payload.start), d.neutralStarts)) return false

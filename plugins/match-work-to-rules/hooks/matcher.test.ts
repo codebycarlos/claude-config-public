@@ -64,6 +64,9 @@ test('token types are told apart by their shape', () => {
   expect(tokenType('project:Platform')).toBe('ticket-project')
   expect(tokenType('always')).toBe('always')
   expect(tokenType('two words')).toBeUndefined()
+  expect(tokenType('/etc/x/')).toBe('glob')
+  expect(tokenType('/a\\/b/')).toBe('diff-regex')
+  expect(tokenType('/[/]x/')).toBe('diff-regex')
 })
 
 test('glob tokens match the path, and a row with always matches an empty diff', async () => {
@@ -155,7 +158,7 @@ test('parseIndex reads escaped pipes and the named column', () => {
 
 test('diffFiles reads a git diff, an API file list and a name-only list', () => {
   const git = 'diff --git a/a.ts b/a.ts\n--- a/a.ts\n+++ b/a.ts\n@@ -1 +1 @@\n+added\n context\n-removed\n'
-  expect(diffFiles(git)).toEqual({ 'a.ts': 'added\ncontext' })
+  expect(diffFiles(git)).toEqual({ 'a.ts': 'added' })
   expect(diffFiles(JSON.stringify([{ filename: 'b.rb', patch: '+x' }]))).toEqual({ 'b.rb': 'x' })
   expect(diffFiles('lib/a.rb\nlib/b.rb\n', true)).toEqual({ 'lib/a.rb': '', 'lib/b.rb': '' })
 })
@@ -275,4 +278,10 @@ test('a diff subject can name its own code suffixes', async () => {
   const p = await loadPack(reader(MIXED_FILES), '/repo', '/plugin/rules-pack.json')
   expect(match(p, 'diff', { files: { 'a.txt': 'connect(' } }).map(m => m.file)).toEqual([])
   expect(match(p, 'diff', { files: { 'a.txt': 'connect(' }, codeSuffixes: ['.txt'] }).map(m => m.file)).toEqual(['agents/02-ts.md'])
+})
+
+test('a regex token tests added lines only, never unchanged context', () => {
+  const git = 'diff --git a/a.rb b/a.rb\n--- a/a.rb\n+++ b/a.rb\n@@ -1,2 +1,2 @@\n find_by(id: 1)\n+x = 2\n'
+  const pack = { name: 'p', indexes: { diff: [{ file: 'q.md', tokens: ['/find_by/'] }] } } as any
+  expect(match(pack, 'diff', { files: diffFiles(git) })).toEqual([])
 })

@@ -100,7 +100,7 @@ export function classify(rel: string, s: Sides): string | undefined {
   return `${rel}: both copies have been edited separately, so merge by hand${newer(s)}`
 }
 
-export function report(drift: string[]): string | undefined {
+export function report(drift: string[], repo = '<the config repo>'): string | undefined {
   if (!drift.length) return undefined
   const shown = drift.slice(0, 6)
   const more = drift.length - shown.length
@@ -108,7 +108,25 @@ export function report(drift: string[]): string | undefined {
   if (more) lines += `\n  and ${more} more`
   return (
     'CONFIG OUT OF STEP: what Claude Code reads from ~/.claude does not match ' +
-    `the claude-config-public repo, so some rules may not be loaded.\n${lines}\n` +
-    '  Deploy with: python3 ~/Code/claude-config-public/plugins/maintain-agent-config/scripts/deploy-config.py'
+    `the config repo, so some rules may not be loaded.\n${lines}\n` +
+    `  Deploy with: python3 ${repo}/plugins/maintain-agent-config/scripts/deploy-config.py`
   )
+}
+
+/** Repo roots of the directory marketplaces `settings.json` registers: a marketplace folder named `plugins` belongs to the repo above it. */
+export function configRepoRoots(settingsText: string | undefined, home: string): string[] {
+  if (!settingsText) return []
+  let markets: unknown
+  try {
+    markets = (JSON.parse(settingsText) as { extraKnownMarketplaces?: unknown }).extraKnownMarketplaces
+  } catch {
+    return []
+  }
+  const roots: string[] = []
+  for (const entry of Object.values((markets ?? {}) as Record<string, { source?: { source?: string; path?: string } }>)) {
+    const raw = entry?.source?.source === 'directory' ? entry.source.path : undefined
+    const path = raw?.replace(/^~(?=\/)/, home).replace(/\/+$/, '')
+    if (path?.endsWith('/plugins')) roots.push(path.slice(0, -'/plugins'.length))
+  }
+  return roots
 }

@@ -1,3 +1,4 @@
+import { configRepos } from '../../bash-command-common/config-repos'
 import { askSlopcheck } from '../../bash-command-common/slopcheck-tool'
 import { exportedNames, namedHashes } from './parse'
 
@@ -18,7 +19,6 @@ const MAX_NAMES = 25
 const MAX_STACKED = 10
 const MAX_PATHS = 400
 const MAX_SCANNED_COMMITS = 40
-const CONFIG_REPOS = ['claude-config-public', 'claude-config-private']
 const TRUNKS = ['main', 'master']
 const basenameOf = (path: string) => path.replace(/\/+$/, '').split('/').pop() ?? ''
 
@@ -249,7 +249,8 @@ export async function leakingPush(host: Host, dir: string, remote: string, targe
     return undefined
   }
   const top = (await git(host, dir, 'rev-parse', '--show-toplevel')) ?? ''
-  if (CONFIG_REPOS.includes(basenameOf(top))) {
+  const repos = await configRepos(host.home, path => host.read(path))
+  if (repos.includes(top.trim().replace(/\/+$/, ''))) {
     return undefined
   }
   let targets = targetsIn

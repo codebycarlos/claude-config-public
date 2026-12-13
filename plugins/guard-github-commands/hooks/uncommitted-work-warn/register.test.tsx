@@ -1,16 +1,17 @@
 import { expect, test } from 'claude-code/testing'
 import { arrange, HOME, type Host } from '../bash-command-common/testing'
 
-const CONFIG = `${HOME}/Code/claude-config-public`
+const CONFIG = `${HOME}/Code/setup`
 const APP = `${HOME}/Code/app`
 
 const world = (status: Record<string, string>): Host => ({
   dirs: [CONFIG, APP],
+  files: { [`${HOME}/.claude/settings.json`]: JSON.stringify({ extraKnownMarketplaces: { setup: { source: { source: 'directory', path: `${CONFIG}/plugins` } } } }) },
   cwd: APP,
   proc: (argv, cwd) => {
     const args = argv.slice(argv.indexOf('-C') + 2)
     const root = argv[argv.indexOf('-C') + 1]
-    if (args[0] === 'rev-parse' && args[1] === '--show-toplevel') return { stdout: APP }
+    if (args[0] === 'rev-parse' && args[1] === '--show-toplevel') return { stdout: root?.startsWith(CONFIG) ? CONFIG : APP }
     if (args[0] === 'worktree') return { stdout: `worktree ${root}\n` }
     if (args[0] === 'status') return { stdout: status[root ?? ''] ?? '' }
     if (args[0] === 'rev-parse') return { stdout: 'main\n' }
@@ -38,7 +39,7 @@ test('a config-repo file this session wrote and left dirty starts one follow-up 
   await new Promise(r => setTimeout(r, 50))
   expect(prompts.length).toBe(1)
   expect(prompts[0]).toContain('1 file this session changed is not committed:')
-  expect(prompts[0]).toContain('claude-config-public (main): plugins/x.ts')
+  expect(prompts[0]).toContain('setup (main): plugins/x.ts')
 })
 
 test('it fires once per author prompt, and again after the next one', async ($, on) => {

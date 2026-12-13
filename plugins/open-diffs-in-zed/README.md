@@ -12,6 +12,12 @@ tells Claude how to use Zed without opening a heavy window or a plain-text diff.
 | Skill | `open-in-zed` | How to show you a diff, file or draft in Zed |
 | Mod | `.diff` guard | Refuses `zed file.diff`, which shows plain text, when watch mode is off |
 
+## Install
+
+```text
+/plugin install open-diffs-in-zed --marketplace codebycarlos/claude-config-public
+```
+
 ## Try it
 
 Ask "open the diff of my branch against main", or call the tool with two revisions:

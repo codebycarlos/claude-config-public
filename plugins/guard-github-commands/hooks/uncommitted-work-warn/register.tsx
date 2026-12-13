@@ -1,4 +1,5 @@
 import type { Register } from 'claude-code'
+import { configRepos as findConfigRepos } from '../bash-command-common/config-repos'
 import { expandHome, joinPath, ok, realpath, type Engine } from '../post-common/run'
 
 const EXEMPT_NAMES = new Set(['AGENTS.md', 'CLAUDE.md'])
@@ -43,14 +44,15 @@ export function parseDirty(out: string): Record<string, boolean> {
 
 type Seen = Record<string, Record<string, number>>
 
-/** The trees to check: every worktree of the config repos, the checkouts and the session's repo. */
-async function watched($: Engine, home: string, cwd: string, configRepos: string[]): Promise<string[]> {
-  const roots = [...configRepos]
-  try {
-    const text = await $.fs.read(`${home}/Code/claude-config-private/checkouts.json`, { as: 'text' })
-    roots.push(...Object.values(JSON.parse(text) as Record<string, string>).map(p => expandHome(p, home)))
-  } catch {
-    // no checkouts file
+/** The trees to check: every worktree of each repo a written file sits in, and the session's repo. */
+async function watched($: Engine, home: string, cwd: string, written: Set<string>): Promise<string[]> {
+  const roots: string[] = []
+  const dirs = [...new Set([...written].map(path => path.slice(0, path.lastIndexOf('/'))))].slice(0, 50)
+  for (const dir of dirs) {
+    const top = await ok($, ['git', '--no-optional-locks', '-C', dir, 'rev-parse', '--show-toplevel'], undefined, 8000)
+    if (top?.trim()) {
+      roots.push(top.trim())
+    }
   }
   const here = await ok($, ['git', '--no-optional-locks', '-C', cwd, 'rev-parse', '--show-toplevel'], undefined, 8000)
   if (here?.trim()) {
@@ -121,16 +123,14 @@ export const register: Register = on => {
     try {
       const home = (await $.env.get('HOME')) ?? ''
       const cwd = await $.session.cwd()
-      const configRepos: string[] = []
-      for (const name of ['claude-config-public', 'claude-config-private']) {
-        const real = await realpath($, `${home}/Code/${name}`)
-        if (real) {
-          configRepos.push(real)
-        }
-      }
+      const configRepos = await findConfigRepos(
+        home,
+        async path => ((await $.fs.read(path, { as: 'text' }).catch(() => undefined)) as string | undefined) ?? null,
+        dir => realpath($, dir),
+      )
       turn += 1
       const report: [string, string[]][] = []
-      for (const repo of await watched($, home, cwd, configRepos)) {
+      for (const repo of await watched($, home, cwd, written)) {
         if (![...written].some(path => path.startsWith(repo + '/'))) {
           continue
         }

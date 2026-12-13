@@ -1,9 +1,11 @@
 """The public view of a settings.json: what settings.example.json may carry."""
 
 from app_hooks import markers, owned, without_app_hooks, without_app_plugins
+from config_repos import marketplace_name, own_repo
 
-PUBLIC_MARKETPLACES = ("claude-config-public", "claude-config-private")
-PUBLIC_PLUGIN_SOURCES = ("claude-config-public", "claude-plugins-official", "builtin")
+OWN_MARKETPLACE = marketplace_name(own_repo(__file__), "")
+PUBLIC_MARKETPLACES = (OWN_MARKETPLACE,)
+PUBLIC_PLUGIN_SOURCES = (OWN_MARKETPLACE, "claude-plugins-official", "builtin")
 
 
 def public_example(settings):

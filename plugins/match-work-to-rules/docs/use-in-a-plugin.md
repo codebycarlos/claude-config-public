@@ -7,6 +7,11 @@ For plugin authors who want a guard or a skill to know which rules apply to a di
 A consumer finds the packs it depends on, loads one, matches a subject, then asks which matches are unread:
 
 ```ts
+const home = (await $.env.get('HOME')) ?? ''
+const checkout = `${home}/Code/my-rules-data`      // where the rule files are edited
+const readLog: Record<string, number> = {}         // file -> when this session read it, in ms
+const diffText = await run('git diff main')        // however the consumer gets a diff
+
 const installed = JSON.parse(await $.fs.read(`${home}/.claude/plugins/installed_plugins.json`))
 const enabled = (await $.settings.read({ key: 'enabledPlugins' })) ?? {}
 const own = JSON.parse(await $.fs.read(`${$.plugin.root}/.claude-plugin/plugin.json`))
@@ -32,7 +37,7 @@ Every call is passed one object and returns a promise, because the engine passes
 | `loadPack` | `{ root, manifest? }` | the pack: its name and parsed indexes. `manifest` is the path of a `rules-pack.json` outside `root`; the index paths and rule files still resolve against `root` |
 | `match` | `{ pack, kind, subject }` | `RulesMatch[]`: `kind`, `file`, `token`, and `unchecked` for a regex that could not be tested |
 | `unread` | `{ matches, readLog, modified }` | the matches not read since their file changed |
-| `diffFiles` | `{ output, nameOnly? }` | `{ path: addedText }` from a git diff, an API file list or a list of paths |
+| `diffFiles` | `{ output, nameOnly? }` | `{ path: addedText }` from a git diff, an API file list or a list of paths. A list of paths with no diff needs `nameOnly: true`, otherwise it returns nothing |
 
 ## The freshness rule
 
@@ -47,5 +52,7 @@ Both records use the `file` of a match as the key, which is the name in the inde
 1. listed in the caller's own `dependencies`,
 2. installed, and
 3. set to `true` in `enabledPlugins`.
+
+Where a plugin has more than one install entry (a user copy and a project copy, say), `discover` uses the first entry that has an `installPath`, in file order. It ignores scope.
 
 Each failed test comes back in `problems` with its reason, so the consumer can stop with a clear message. The `marketplace` argument resolves a dependency written without one, as does the single marketplace that installed it. Where two marketplaces installed the same name, the dependency has to be written `name@marketplace`.

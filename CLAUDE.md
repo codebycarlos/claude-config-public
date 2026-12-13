@@ -13,11 +13,10 @@ Read these. Each governs a different thing.
 summaries, research docs, status reports. A session-start hook puts it in context, so it is always
 in force, on every message.
 
-**The `write-in-my-voice` plugin (private)**: how you write copy I will send under my own name
+**A personal voice plugin, when one is installed**: how you write copy I will send under my own name
 (Slack, PR text, commit messages, tickets, announcements, customer replies).
 
-- It holds `WRITING-AS-ME.md`, the verbatim samples (`writing-samples/`, indexed by
-  `WRITING-SAMPLES.md`) and the `draft-in-my-voice` skill.
+- It holds a voice file, verbatim writing samples and a drafting skill.
 - Load the skill before drafting any of those.
 - A prompt that looks like a copy task gets a reminder naming the files.
 - The files load on demand, so they do not spend context on every turn.
@@ -29,8 +28,8 @@ both.
 
 `AGENTS.md` in each repo says how work gets done there: git, PRs, tickets, tests, and the
 per-language conventions. Read the section your change touches before you write code. Claude Code
-loads the one belonging to the directory the session starts in, so a session started at
-`platform-wrapper` gets none: open the sub-repo's file yourself. It is not imported here because
+loads the one belonging to the directory the session starts in, so a session started in a folder
+that holds several repos gets none: open the repo's file yourself. It is not imported here because
 the path differs per repo.
 
 **The `maintain-agent-config` plugin's `REMEMBERING.md`**: what memory may hold and what belongs in the
@@ -47,12 +46,12 @@ A guide may point at another where a reader needs the pointer, but this is the o
 order is written down. Highest authority first:
 
 1. **What I say in the conversation.** A direct instruction beats every file, including this one.
-2. **`WRITING-AS-ME.md` (`write-in-my-voice`), for copy going out under my name only.** It wins over `WRITING.md` on
+2. **The voice file of the personal voice plugin, for copy going out under my name only.** It wins over `WRITING.md` on
    every point of conflict. My registers use emoji, fragments and shorthand, all of which
    `WRITING.md` bans. That is not a conflict to resolve, the voice file wins. Exclamation marks
    are the exception: I use them, but you never add one to copy for me.
 3. **`WRITING.md` (`check-writing-rules`), for everything else you write.** The floor under all writing, including copy in
-   my voice, on every point `WRITING-AS-ME.md` is silent about.
+   my voice, on every point the voice file is silent about.
 4. **The `document-style` skill.** It adds document rules to `WRITING.md` rather than overriding it.
    The two are deduplicated on purpose: a rule lives in one file or the other, never both, so
    they cannot disagree. A rule that binds chat is in `WRITING.md`.

@@ -12,6 +12,12 @@ tells Claude what to try, then Claude asks you only for what only you can do.
 | Script | `scripts/diagnose-chrome-connection.py` | The diagnostic, with `--fix` for the safe repairs |
 | Mod | Chrome tool advice | Adds the diagnosis to a failed connection and a fix to eight other known errors |
 
+## Install
+
+```text
+/plugin install fix-chrome-extension-connection --marketplace codebycarlos/claude-config-public
+```
+
 ## Try it
 
 ```sh

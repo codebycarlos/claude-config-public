@@ -44,12 +44,15 @@ import subprocess
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from config_repos import personal_repo  # noqa: E402
+
 REPO = Path(__file__).resolve().parents[3]
 LIVE = Path.home() / ".claude"
 # The half that names an employer, their products or colleagues lives in a
-# sibling private repo with the same layout. It is optional: without it this
-# repo deploys on its own.
-PRIVATE = REPO.parent / "claude-config-private"
+# sibling repo with the same layout, found by its settings.json. It is optional:
+# without it this repo deploys on its own.
+PRIVATE = personal_repo(REPO)
 
 
 def halves():

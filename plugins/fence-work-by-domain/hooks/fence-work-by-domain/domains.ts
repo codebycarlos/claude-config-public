@@ -3,7 +3,7 @@
 // A declaration is a `domain.json` at the root of an enabled plugin; guard.ts lists its fields.
 // `discover` reads them through the engine, `pick` chooses the session's domain from the start
 // folder and makes every other declaration that domain's fence. Neither reads anything but those
-// files, and both report a problem instead of guessing, so the caller can refuse the call.
+// files, and both report a problem instead of guessing, so the caller can warn that it cannot tell.
 
 import { dataProblem, load, otherOf, ownsStart } from './guard'
 import type { Domain, Io, Other } from './guard'
@@ -19,7 +19,8 @@ export type Found = { declarations: Declaration[]; problems: string[] }
 
 export type Chosen = { domain: Domain; name: string } | { problem: string }
 
-const UNOWNED = 'no declared domain'
+/** Stands for the domain's name when the session started in a folder no domain owns. */
+export const UNOWNED = 'no declared domain'
 
 /** Why a shared declaration cannot be trusted, or undefined: it may add neutral entries and nothing that owns or fences. */
 export function sharedProblem(data: Record<string, unknown>): string | undefined {
@@ -111,7 +112,7 @@ export async function pick(io: Io, all: Declaration[], start: string): Promise<C
       folders: [],
       scratch: union('scratch'),
       neutral_starts: union('neutral_starts'),
-      deny_unowned_start: declarations.some(d => d.data.deny_unowned_start === true),
+      deny_unowned_start: !declarations.some(d => d.data.deny_unowned_start === false),
     }
     return { domain: await load(io, data), name: UNOWNED }
   }

@@ -4,7 +4,7 @@
 // guard.ts, which knows nothing about the engine.
 
 import type { Register } from 'claude-code'
-import { discover, pick } from './domains'
+import { UNOWNED, discover, pick } from './domains'
 import { bashWrites, mcpWrite, verdict } from './guard'
 import type { Io } from './guard'
 import { dirname, basename, isAbs, join, normpath } from './posix'
@@ -139,6 +139,9 @@ export function warning(tool: string, name: string, input: Record<string, unknow
   const at = where ? `: ${where}` : ''
   if (name === UNKNOWN) {
     return `Domain guard: the domain declarations cannot be read, so it cannot tell whether this ${tool} call stays inside the domain${at}. ${NOT_BLOCKED} Check that the target belongs to this session's domain, and say in your report that the declarations are unreadable.`
+  }
+  if (name === UNOWNED) {
+    return `Domain guard: this session started in a folder no domain owns, and this ${tool} call writes outside the places such a session may write${at}. ${NOT_BLOCKED} If that was not intended, undo it; otherwise say so in your report.`
   }
   return `Domain guard: this ${tool} call writes outside the ${name} domain this session started in${at}. ${NOT_BLOCKED} If that was not intended, undo it and keep the work inside the domain; otherwise say so in your report.`
 }

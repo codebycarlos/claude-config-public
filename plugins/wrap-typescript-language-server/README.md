@@ -12,6 +12,12 @@ cannot grow without limit on a large project. It then runs the real binary with 
 The plugin has no skills, agents or mods. Putting the script ahead of the real binary on your
 `PATH` is a step you do yourself.
 
+## Install
+
+```text
+/plugin install wrap-typescript-language-server --marketplace codebycarlos/claude-config-public
+```
+
 ## Try it
 
 ```sh
@@ -19,7 +25,7 @@ TS_LSP_MAX_MB=1024 plugins/wrap-typescript-language-server/scripts/typescript-la
 ```
 
 The wrapper finds the next `typescript-language-server` on `PATH` and runs it with
-`--max-old-space-size=1024` added to `NODE_OPTIONS`.
+`--max-old-space-size=1024` added to `NODE_OPTIONS`. Without `TS_LSP_MAX_MB` the cap is 2048 MB.
 
 ## Guides
 

@@ -30,6 +30,7 @@ A call that crosses the fence still runs. The agent that made it reads a warning
 | `~/Code/acme` | a file or repo `zeta` owns | runs, with a warning |
 | `~/Code/acme` | a commit, pull request, branch or tag carrying a `zeta` term, aimed at a repo `zeta` does not own | the same |
 | `~/Code/zeta` | the same, with the roles swapped | the same |
+| a folder no domain owns | anything outside scratch | runs, with a warning, unless a declaration sets `deny_unowned_start` to `false` |
 
 When a declaration cannot be read, or no plugin declares a domain, every call that writes carries a warning saying the guard could not check it. A call that only reads carries none.
 
@@ -38,4 +39,4 @@ The warning reaches a subagent in the same way. Because nothing is asked, no cal
 ## Guides
 
 - [Declare a domain](docs/declare-a-domain.md): every field of `domain.json`, with examples.
-- [How the fence works](docs/how-the-fence-works.md): which domain a session belongs to, what counts as a write, and what fails closed.
+- [How the fence works](docs/how-the-fence-works.md): which domain a session belongs to, what counts as a write, and what happens when the guard cannot tell.

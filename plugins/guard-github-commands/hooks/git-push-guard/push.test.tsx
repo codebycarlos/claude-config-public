@@ -212,8 +212,15 @@ test('the leak check is silenced by its override', async ($, on) => {
 })
 
 test('the leak check skips the setup repos themselves', async ($, on) => {
-  const { bash } = arrange($, on, { proc: world({ ...leaking, 'rev-parse --show-toplevel': '/home/tester/Code/claude-config-public' }), cwd: ROOT, slop: () => ({ result: HIT }) })
+  const files = { '/home/tester/.claude/settings.json': JSON.stringify({ extraKnownMarketplaces: { setup: { source: { source: 'directory', path: '/home/tester/Code/setup/plugins' } } } }) }
+  const { bash } = arrange($, on, { files, proc: world({ ...leaking, 'rev-parse --show-toplevel': '/home/tester/Code/setup' }), cwd: ROOT, slop: () => ({ result: HIT }) })
   expect(verdict(await bash('git push origin feature'))).toBe('allow')
+})
+
+test('the leak check still runs in a repo that is not a registered setup repo', async ($, on) => {
+  const files = { '/home/tester/.claude/settings.json': JSON.stringify({ extraKnownMarketplaces: { setup: { source: { source: 'directory', path: '/home/tester/Code/setup/plugins' } } } }) }
+  const { bash } = arrange($, on, { files, proc: world({ ...leaking, 'rev-parse --show-toplevel': '/home/tester/Code/other' }), cwd: ROOT, slop: () => ({ result: HIT }) })
+  expect(verdict(await bash('git push origin feature'))).not.toBe('allow')
 })
 
 const stranding: Answers = {

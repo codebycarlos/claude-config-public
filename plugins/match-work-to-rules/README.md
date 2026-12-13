@@ -2,6 +2,8 @@
 
 Tells a plugin which rules apply to a change. Give it a diff, a command or a ticket, and it returns the rule files that match and which of them the session has not read since they last changed.
 
+A regex trigger tests added lines only, never unchanged context.
+
 The matcher only matches. The rules sit in a separate data plugin (a *rules pack*), and your plugin decides what to do with the result: block a push, add a reminder, list files to read.
 
 ## What a pack looks like

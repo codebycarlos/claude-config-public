@@ -1,5 +1,5 @@
 import type { Register } from 'claude-code'
-import { WATCHED_GLOBS, appHookMarkers, appPluginKeys, classify, comparable, report, watched } from './logic'
+import { WATCHED_GLOBS, appHookMarkers, appPluginKeys, classify, comparable, configRepoRoots, report, watched } from './logic'
 
 /**
  * Compares the config repos with ~/.claude at session start. session.start cannot add
@@ -31,10 +31,22 @@ export const register: Register = on => {
 async function drift($: any): Promise<string | undefined> {
   const home: string = (await $.env.get('HOME')) ?? ''
   if (!home) return undefined
-  const repo = `${home}/Code/claude-config-public`
   const live = `${home}/.claude`
-  const priv = `${home}/Code/claude-config-private`
-  if (!(await $.fs.exists(`${repo}/.git`))) return undefined
+  const read = async (path: string) => {
+    try {
+      return (await $.fs.read(path)) as string
+    } catch {
+      return undefined
+    }
+  }
+  const roots = configRepoRoots(await read(`${live}/settings.json`), home)
+  let repo: string | undefined
+  let markerRepo: string | undefined
+  for (const root of roots) {
+    if (!repo && (await $.fs.exists(`${root}/plugins/maintain-agent-config`)) && (await $.fs.exists(`${root}/.git`))) repo = root
+    if (!markerRepo && (await $.fs.exists(`${root}/app-hook-markers.json`))) markerRepo = root
+  }
+  if (!repo) return undefined
 
   const git = async (root: string, args: string[]) => {
     try {
@@ -42,13 +54,6 @@ async function drift($: any): Promise<string | undefined> {
       return run.exitCode === 0 ? (run.stdout as string) : null
     } catch {
       return null
-    }
-  }
-  const read = async (path: string) => {
-    try {
-      return (await $.fs.read(path)) as string
-    } catch {
-      return undefined
     }
   }
   const mtime = async (path: string) => {
@@ -59,7 +64,7 @@ async function drift($: any): Promise<string | undefined> {
     }
   }
 
-  const markerText = await read(`${priv}/app-hook-markers.json`)
+  const markerText = markerRepo ? await read(`${markerRepo}/app-hook-markers.json`) : undefined
   const markers = appHookMarkers(markerText)
   const pluginKeys = appPluginKeys(markerText)
   const found: string[] = []
@@ -83,5 +88,5 @@ async function drift($: any): Promise<string | undefined> {
   )
   for (const r of results) if (r) found.push(r)
 
-  return report(found)
+  return report(found, repo)
 }

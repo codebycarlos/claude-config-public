@@ -12,7 +12,11 @@ Set APP_HOOK_MARKERS_FILE to read a different file (the tests do).
 
 import json
 import os
+import sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from config_repos import own_repo, personal_repo  # noqa: E402
 
 BUILT_IN = ("/.nodeterm/agent-hooks/",)
 
@@ -21,7 +25,7 @@ def markers_file():
     override = os.environ.get("APP_HOOK_MARKERS_FILE")
     if override:
         return Path(override)
-    return Path(__file__).resolve().parents[3].parent / "claude-config-private" / "app-hook-markers.json"
+    return personal_repo(own_repo(__file__)) / "app-hook-markers.json"
 
 
 def markers():

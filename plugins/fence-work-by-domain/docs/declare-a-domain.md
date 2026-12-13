@@ -18,8 +18,10 @@ Only `folders` is required. Every list holds strings.
 | `neutral_repos` | GitHub globs | the same, for repos |
 | `terms` | case-insensitive regexes, matched as whole words | the words that belong to the domain: product names, ticket prefixes |
 | `precedence` | a whole number, 0 when absent | which domain applies when two own the start folder |
-| `neutral_starts` | paths | start folders no domain owns that stay unguarded when `deny_unowned_start` is on |
-| `deny_unowned_start` | `true` or `false` | warns on writes from a session started in a folder no domain owns. Off when absent |
+| `neutral_starts` | paths | start folders no domain owns that carry no warning |
+| `deny_unowned_start` | `false` | turns off the warning on writes from a session started in a folder no domain owns. Absent leaves the warning on, and no declaration needs to set `true`. Nothing is blocked either way |
+| `plugins` | `name@marketplace` strings | plugins the domain's own tooling enables for sessions started in it. The guard does not read the list |
+| `ticket_prefixes` | ticket-key prefixes | the domain's tracker keys, for that domain's own plugins. The guard does not read the list: put a key pattern that should fence in `terms` |
 
 A path that is both owned and neutral counts as neutral, which keeps the domain's terms out of it. The guard ignores other fields in the file, which lets a plugin keep its own settings there.
 
@@ -31,7 +33,7 @@ Entries that are neutral to every domain, such as a folder every session may edi
 { "name": "everywhere", "shared": true, "neutral_folders": ["~/.claude/settings.json"] }
 ```
 
-A shared declaration owns nothing and has no terms, so it never fences anything. The guard refuses one that also lists `folders`, `scratch`, `repos`, `servers`, `terms`, `plugins` or `deny_unowned_start`: every call that writes is then held back until the file is fixed (the main session asks, a subagent is refused). A shared file that cannot be read does the same. With no domain declared, a shared declaration does nothing.
+A shared declaration owns nothing and has no terms, so it never fences anything. The guard cannot use one that also lists `folders`, `scratch`, `repos`, `servers`, `terms`, `plugins` or `deny_unowned_start`: every call that writes then carries a warning that the guard could not check it, until the file is fixed. A shared file that cannot be read does the same. With no domain declared, a shared declaration does nothing.
 
 ## An example with two domains
 

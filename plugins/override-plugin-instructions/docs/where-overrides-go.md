@@ -11,6 +11,7 @@ An override adds text to a skill or agent in another plugin. The shared plugin i
 | Local, not committed | the same project folder, `SKILL.local.md` and `<agent>.local.md` |
 
 - `<plugin root>` is any enabled plugin that has an `overrides/` folder. A team ships its overrides this way, as a plugin of data.
+- A plugin that is installed but disabled adds nothing. When it holds overrides for the skill or agent being started and no enabled plugin supplies any, the skill text or agent prompt gets one line naming the plugin, and the same line appears as a toast. A switched-off data plugin is then not mistaken for no override. A plugin that is not installed cannot be seen, so it gets no warning.
 - `<project>` is `$CLAUDE_PROJECT_DIR` if set, else the folder Claude started in.
 - `<plugin>` is the name of the plugin being added to, for example `team-reviews`.
 

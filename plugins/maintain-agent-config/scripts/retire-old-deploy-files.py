@@ -9,9 +9,13 @@ import subprocess
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from config_repos import marketplace_name, own_repo, personal_repo  # noqa: E402
+
 LIVE = Path.home() / ".claude"
-REPO = Path(__file__).resolve().parents[3]
-PRIVATE = REPO.parent / "claude-config-private"
+REPO = own_repo(__file__)
+PRIVATE = personal_repo(REPO)
+OWN_MARKETPLACE = marketplace_name(REPO, "")
 FOLDERS = ("hooks", "scripts", "lib")
 DEPLOYED = ("hooks", "lib")
 
@@ -49,7 +53,7 @@ def cutover_time():
     except (OSError, ValueError):
         return None
     times = [entry.get("installedAt") for key, entries in data.get("plugins", {}).items()
-             if "@claude-config-public" in key for entry in entries]
+             if key.endswith("@" + OWN_MARKETPLACE) for entry in entries]
     times = [t for t in times if t]
     if not times:
         return None
@@ -81,7 +85,7 @@ def main():
         return 0
     since = cutover_time()
     if since is None:
-        print("No claude-config-public plugin is installed, so these files are still the live setup. Nothing moved.")
+        print(f"No plugin from the {OWN_MARKETPLACE} marketplace is installed, so these files are still the live setup. Nothing moved.")
         return 1
     blocking = older_sessions(since)
     print(f"{len(files)} old files in {LIVE}:")

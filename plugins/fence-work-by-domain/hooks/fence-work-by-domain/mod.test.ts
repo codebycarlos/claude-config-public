@@ -120,15 +120,20 @@ test('a domain.json that owns no folder lets a write run with a warning', async 
   expect(warned(out)).toBe(true)
 })
 
-const STRICT = withRoot(JSON.stringify({ ...SPEC, deny_unowned_start: true, neutral_starts: [`@ROOT@/setup`] }))
+const STRICT = withRoot(JSON.stringify({ ...SPEC, neutral_starts: [`@ROOT@/setup`] }))
+const QUIET = withRoot(JSON.stringify({ ...SPEC, deny_unowned_start: false }))
 
-test('with deny_unowned_start a write from a session started in no domain warns', async ($, on) => {
+test('a write from a session started in no domain warns by default', async ($, on) => {
   machine(on, { CLAUDE_PROJECT_DIR: `${ROOT}/other` }, false, STRICT)
   const out = await run($, 'Write', { file_path: OUT, content: 'hello' })
   expect(warned(out)).toBe(true)
+  expect(out.deny).toBeUndefined()
+  expect(warnings(out)[0]).toContain('a folder no domain owns')
+  expect(warnings(out)[0]).toContain('Nothing was blocked')
+  expect(warnings(out)[0]).not.toContain('no declared domain domain')
 })
 
-test('with deny_unowned_start a neutral start folder and a scratch write carry no warning', async ($, on) => {
+test('a neutral start folder and a scratch write carry no warning', async ($, on) => {
   machine(on, { CLAUDE_PROJECT_DIR: `${ROOT}/setup` }, false, STRICT)
   const neutral = await run($, 'Write', { file_path: `${ROOT}/setup/a.txt`, content: 'hello' })
   const scratch = await run($, 'Write', { file_path: `${ROOT}/scratch/a.txt`, content: 'hello' })
@@ -136,8 +141,8 @@ test('with deny_unowned_start a neutral start folder and a scratch write carry n
   expect(warned(scratch)).toBe(false)
 })
 
-test('without deny_unowned_start a session started in no domain is not guarded', async ($, on) => {
-  machine(on, { CLAUDE_PROJECT_DIR: `${ROOT}/other` })
+test('with deny_unowned_start false a session started in no domain is not guarded', async ($, on) => {
+  machine(on, { CLAUDE_PROJECT_DIR: `${ROOT}/other` }, false, QUIET)
   const out = await run($, 'Write', { file_path: OUT, content: 'hello' })
   expect(warned(out)).toBe(false)
 })

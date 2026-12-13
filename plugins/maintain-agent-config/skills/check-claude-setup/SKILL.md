@@ -14,10 +14,12 @@ committed but never deployed, a hook registered at a path that is gone, a plugin
 from its folder, a sleep hold that outlived its session. Claude Code's own `/doctor`
 checks the installation and cannot be extended, so this script sits beside it.
 
+<config repo> is the folder above the `plugins/` directory of the marketplace that holds this plugin (see `extraKnownMarketplaces` in `~/.claude/settings.json`).
+
 ```sh
-python3 ~/Code/claude-config-public/plugins/maintain-agent-config/scripts/setup-doctor.py            # every check, grouped
-python3 ~/Code/claude-config-public/plugins/maintain-agent-config/scripts/setup-doctor.py --quiet    # failures and skips only
-python3 ~/Code/claude-config-public/plugins/maintain-agent-config/scripts/setup-doctor.py --only hooks conventions
+python3 <config repo>/plugins/maintain-agent-config/scripts/setup-doctor.py            # every check, grouped
+python3 <config repo>/plugins/maintain-agent-config/scripts/setup-doctor.py --quiet    # failures and skips only
+python3 <config repo>/plugins/maintain-agent-config/scripts/setup-doctor.py --only hooks conventions
 ```
 
 `deploy-config.py` runs it after every deploy. A check needing something the machine lacks, such as the private half or

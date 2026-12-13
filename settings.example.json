@@ -46,12 +46,6 @@
         "source": "directory",
         "path": "$HOME/Code/claude-config-public/plugins"
       }
-    },
-    "claude-config-private": {
-      "source": {
-        "source": "directory",
-        "path": "$HOME/Code/claude-config-private/plugins"
-      }
     }
   },
   "modelSettings": {

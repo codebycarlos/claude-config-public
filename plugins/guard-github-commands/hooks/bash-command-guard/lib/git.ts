@@ -1,4 +1,5 @@
-import { basename, gitRuns, type GitRun } from '../../bash-command-common/shell'
+import { configRepos } from '../../bash-command-common/config-repos'
+import { gitRuns, type GitRun } from '../../bash-command-common/shell'
 import { askSlopcheck } from '../../bash-command-common/slopcheck-tool'
 import type { Check, Ctx, Outcome } from '../../bash-command-common/types'
 
@@ -31,7 +32,6 @@ const DIFF_BULLET = /^\s*(?:[-*\u2022]|\d+[.)])\s+(?:add(?:s|ed)?|updat(?:e|es|e
 const DIFF_BULLET_LIMIT = 2
 const FOLD_OVERRIDE = 'CLAUDE_ALLOW_NEW_COMMIT'
 const BASE_CANDIDATES = ['origin/main', 'origin/master', 'main', 'master']
-const CONFIG_REPOS = ['claude-config-public', 'claude-config-private']
 
 export function commitSegments(tokens: string[]): { segment: string[]; run: GitRun }[] {
   return gitRuns(tokens)
@@ -274,7 +274,8 @@ async function foldProblem(ctx: Ctx, segment: string[], tokens: string[]) {
 
 async function dogfoodProblem(ctx: Ctx) {
   const top = await ctx.git(ctx.cwd, 'rev-parse', '--show-toplevel')
-  if (!top || !CONFIG_REPOS.includes(basename(top))) {
+  const repos = await configRepos(ctx.home, path => ctx.read(path))
+  if (!top || !repos.includes(top.trim().replace(/\/+$/, ''))) {
     return undefined
   }
   const names = ((await ctx.git(top, 'diff', '--cached', '--name-only', '--diff-filter=ACM')) ?? '').split('\n').filter(n => n.trim().endsWith('.md'))

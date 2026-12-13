@@ -5,9 +5,9 @@
 them means every model switch shows up as a change to review. The rest of the file
 is real configuration and belongs in git.
 
-The example is for the public repo, so it keeps only the two setup marketplaces, the
-plugins that come from them or from a public source, and no custom theme. Plugins of the
-private marketplace and of every other marketplace stay in the private settings.json.
+The example is for the public repo, so it keeps only this repo's own marketplace, the
+plugins that come from it or from a public source, and no custom theme. Plugins of every
+other marketplace stay in the personal settings.json.
 
 Usage: python3 plugins/maintain-agent-config/scripts/sync-settings.py [--example-only]
 """
@@ -16,6 +16,7 @@ import json
 import pathlib
 import sys
 
+from config_repos import own_repo, personal_repo
 from settings_example import public_example, without_nodeterm_hooks
 
 VOLATILE = ("model", "effortLevel")
@@ -24,7 +25,7 @@ live = pathlib.Path.home() / ".claude" / "settings.json"
 # settings.json lives in the private half: its hook commands carry absolute
 # paths, so it names a home directory. The example beside this repo's other
 # files is written from it with the home directory replaced.
-private = pathlib.Path(__file__).resolve().parents[3].parent / "claude-config-private"
+private = personal_repo(own_repo(__file__))
 here = private / "settings.json"
 example = pathlib.Path(__file__).resolve().parents[3] / "settings.example.json"
 

@@ -1,22 +1,22 @@
 ---
 name: change-claude-setup
-description: How to change the author's Claude configuration - the instruction files, skills, hooks, agents and scripts in the claude-config-public repo. Covers where every file lives, deploying a change so it actually loads, and what to do when the repo and the deployed copy disagree. Use whenever editing anything under ~/.claude or ~/Code/claude-config-public, adding or changing a skill or hook, or when the session-start guard says the config is out of step.
+description: How to change the author's Claude configuration - the instruction files, skills, hooks, agents and scripts in the config repo that holds this plugin. Covers where every file lives, deploying a change so it actually loads, and what to do when the repo and the deployed copy disagree. Use whenever editing anything under ~/.claude or in the config repo, adding or changing a skill or hook, or when the session-start guard says the config is out of step.
 metadata:
   version: "2.10.0"
 ---
 
 # Changing the Claude configuration
 
-The setup lives in `~/Code/claude-config-public` (public) and in private repos: `~/Code/claude-config-private`,
-the source of record for the author's own files, and one repo per domain that holds that domain's
-plugins and conventions. `plugins/maintain-agent-config/scripts/deploy-config.py` deploys every repo whose `plugins/` the private
-`settings.json` registers. Claude Code reads two kinds of output from them.
+The setup lives in several repos: the general one that holds this plugin (the config repo), a personal one that is
+the source of record for the author's own files, and one per domain that holds that domain's plugins and conventions.
+Find the config repo from `extraKnownMarketplaces` in `~/.claude/settings.json`: it is the folder above the `plugins/`
+directory of the marketplace that contains `maintain-agent-config`. `plugins/maintain-agent-config/scripts/deploy-config.py`
+deploys every repo whose `plugins/` the personal `settings.json` registers. Claude Code reads two kinds of output from them.
 
 Plain files
 (instruction files, `settings.json`, `lib/`, the core hooks, the author's data files) are copied
 into `~/.claude`. Skills, agents, hooks and mods ship as plugins from each repo's `plugins/`
-folder, which Claude Code installs from the marketplaces `claude-config-public` and
-`claude-config-private` that `settings.json` registers. **A change committed to a repo and not
+folder, which Claude Code installs from the marketplaces that `settings.json` registers. **A change committed to a repo and not
 deployed does nothing**, and a plugin's installed copy only changes when its `plugin.json`
 version changes.
 
@@ -80,7 +80,7 @@ labels are registered with launchd.
 
 ## Making a change
 
-1. Edit in `~/Code/claude-config-public`, so the change is under version control from the start.
+1. Edit in the config repo, so the change is under version control from the start.
    Read the file as it stands first: a version you composed earlier will overwrite his
    changes without a warning. The deployed copy under `~/.claude` is output, never a source:
    writing to it directly is what the deploy guard refuses, and it then has to be told which
@@ -112,7 +112,7 @@ labels are registered with launchd.
    Sources: the Agent Skills best practices
    (https://platform.claude.com/docs/en/agents-and-tools/agent-skills/best-practices) and the
    plugins reference (https://code.claude.com/docs/en/plugins-reference).
-2. Deploy it: `python3 ~/Code/claude-config-public/plugins/maintain-agent-config/scripts/deploy-config.py`. That copies only what is
+2. Deploy it: `python3 <config repo>/plugins/maintain-agent-config/scripts/deploy-config.py`. That copies only what is
    safe, reports anything it left alone, registers the marketplaces, installs or updates every
    enabled plugin, and never removes a file from `~/.claude/hooks`, `~/.claude/scripts` or
    `~/.claude/lib`, and restores what it changed if a hook path in `settings.json` is missing
@@ -180,8 +180,8 @@ The domain guard refuses a write into this repo that names a product it does not
 
 A new skill or agent belongs in the plugin that owns its subject: `plugins/<plugin>/skills/<name>/SKILL.md`
 or `plugins/<plugin>/agents/<name>.md`. A new plugin needs a folder with `.claude-plugin/plugin.json`
-and an entry in that repo's `plugins/.claude-plugin/marketplace.json`, plus `<name>@claude-config-public`
-or `<name>@claude-config-private` under `enabledPlugins` in `settings.json`. Run
+and an entry in that repo's `plugins/.claude-plugin/marketplace.json`, plus `<name>@<marketplace>`
+under `enabledPlugins` in `settings.json`. Run
 `claude plugin validate <folder>` before the deploy.
 
 In a skill body, write `${CLAUDE_SKILL_DIR}` for a file beside the skill and

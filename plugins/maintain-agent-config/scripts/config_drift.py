@@ -13,8 +13,9 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from app_hooks import without_app_hooks, without_app_plugins  # noqa: E402
+from config_repos import own_repo, personal_repo  # noqa: E402
 
-REPO = Path.home() / "Code" / "claude-config-public"
+REPO = own_repo(__file__)
 LIVE = Path.home() / ".claude"
 
 # Files whose contents change how Claude behaves. A stale copy of any of these
@@ -32,7 +33,7 @@ SKIP_NAMES = {"README.md"}
 # daemons/ installs into LaunchAgents.
 SKIP_PREFIXES = ("daemons/", "plugins/")
 
-PRIVATE = REPO.parent / "claude-config-private"
+PRIVATE = personal_repo(REPO)
 
 
 

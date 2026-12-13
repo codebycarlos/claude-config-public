@@ -17,6 +17,12 @@ a draft a fresh read.
 | Command | `/copy-draft` | Copies the last quoted or fenced draft to the clipboard |
 | Mods | reply guard, outgoing-copy guard, concision warning, past-misses prompt, ticket-key follow-up, writing guide | See the guides |
 
+## Install
+
+```text
+/plugin install check-writing-rules --marketplace codebycarlos/claude-config-public
+```
+
 ## Try it
 
 ```sh
