@@ -104,4 +104,54 @@ with tempfile.TemporaryDirectory() as tmp:
     (mroot / "agents" / "a.md").write_text("---\nname: a\nmodel: claude-sonnet-5-5\n---\nPass claude-haiku-5-5 here.\n")
     check("a full model id outside models.json is flagged", ("model-name", "gamma", "", "agents/a.md") in lint.model_hits({"gamma": mroot}), True)
 
+def make_market(base, market, plugin, dependencies=(), prose="", allow_cross=()):
+    root = base / market / plugin
+    (root / ".claude-plugin").mkdir(parents=True)
+    (root / ".claude-plugin" / "plugin.json").write_text(json.dumps({"name": plugin, "dependencies": list(dependencies)}))
+    (base / market / ".claude-plugin").mkdir(exist_ok=True)
+    (base / market / ".claude-plugin" / "marketplace.json").write_text(
+        json.dumps({"name": market, "allowCrossMarketplaceDependenciesOn": list(allow_cross)}))
+    if prose:
+        (root / "notes.py").write_text(prose)
+
+
+with tempfile.TemporaryDirectory() as tmp:
+    base = Path(tmp)
+    make_market(base, "core-market", "core-one")
+    make_market(base, "skin-market", "skin-one", dependencies=["core-one@core-market"], allow_cross=["core-market"])
+    make_market(base, "top-market", "top-one", dependencies=["skin-one@skin-market"], prose="x = 'skin-market'\n")
+    layers = base / "layers.json"
+    layers.write_text(json.dumps({"layers": {"core-market": 1, "skin-market": 2, "top-market": 3}}))
+    baseline = base / "baseline.json"
+    baseline.write_text("[]")
+    dirs = [base / "core-market", base / "skin-market", base / "top-market"]
+
+    failures, _ = lint.lint(dirs, baseline, layers_path=layers)
+    check("inward dependencies pass", [f for f in failures if f.startswith("layer-")], [])
+    check("a name pointing inward passes", [f for f in failures if f.startswith("layer-name")], [])
+
+    make_market(base, "core-market", "core-two", dependencies=["skin-one@skin-market"])
+    failures, _ = lint.lint(dirs, baseline, layers_path=layers)
+    check("an outward dependency fails", any(f.startswith("layer-outward: core-two") for f in failures), True)
+    check("the message says what to do", any("move the shared part inward" in f for f in failures), True)
+
+    (base / "core-market" / "core-two" / ".claude-plugin" / "plugin.json").write_text(json.dumps({"name": "core-two", "dependencies": ["core-one@skin-market"]}))
+    (base / "core-market" / "core-two" / "notes.py").write_text("see = 'top-market'\n")
+    failures, _ = lint.lint(dirs, baseline, layers_path=layers)
+    check("a name pointing outward fails", any(f.startswith("layer-name: core-two -> top-market") for f in failures), True)
+
+    (base / "core-market" / "core-two" / ".claude-plugin" / "plugin.json").write_text(json.dumps({"name": "core-two", "dependencies": ["core-one@core-market"]}))
+    make_market(base, "peer-market", "peer-one", dependencies=["skin-one@skin-market"])
+    layers.write_text(json.dumps({"layers": {"core-market": 1, "skin-market": 2, "top-market": 3, "peer-market": 2}}))
+    failures, _ = lint.lint(dirs + [base / "peer-market"], baseline, layers_path=layers)
+    check("a sideways dependency fails", any(f.startswith("layer-outward: peer-one") for f in failures), True)
+
+    layers.write_text(json.dumps({"layers": {"core-market": 1}}))
+    failures, _ = lint.lint(dirs, baseline, layers_path=layers)
+    check("an unranked marketplace fails", any(f.startswith("layer-unranked: skin-one") for f in failures), True)
+    failures, _ = lint.lint(dirs, baseline, layers_path=base / "missing.json")
+    check("an unreadable layers file fails", any("layers file" in f for f in failures), True)
+    failures, _ = lint.lint(dirs, baseline)
+    check("without a layers file nothing layered is checked", [f for f in failures if f.startswith("layer-")], [])
+
 sys.exit(1 if failed else 0)

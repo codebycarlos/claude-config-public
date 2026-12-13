@@ -453,7 +453,8 @@ def plugin_coupling(ctx):
     spec = importlib.util.spec_from_file_location("plugin_lint", lint_path)
     lint = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(lint)
-    failures, notices = lint.lint([r / "plugins" for r in ctx.roots], baseline, ctx.private / "lint-allow.json")
+    layers = ctx.private / "layers.json"
+    failures, notices = lint.lint([r / "plugins" for r in ctx.roots], baseline, ctx.private / "lint-allow.json", layers if layers.exists() else None)
     for note in notices:
         print("       note:", note, file=sys.stderr)
     return failures

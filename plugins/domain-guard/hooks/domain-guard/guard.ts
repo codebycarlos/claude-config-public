@@ -30,6 +30,9 @@
 //                    absent
 //   terms            case-insensitive regexes, matched as whole words
 //
+// A declaration with `"shared": true` is another kind: it lists only the four neutral_* fields, owns
+// nothing, and domains.ts adds its entries to whichever domain the session started in.
+//
 // A path both owned and neutral is neutral: the domain's terms stay out of it. The terms, folders
 // and repos of every other declared domain are that domain's fence: text carrying one of its terms
 // is refused for any target it does not own, and for a target whose owner cannot be told.

@@ -21,7 +21,17 @@ Only `folders` is required. Every list holds strings.
 | `neutral_starts` | paths | start folders no domain owns that stay unguarded when `deny_unowned_start` is on |
 | `deny_unowned_start` | `true` or `false` | refuses writes from a session started in a folder no domain owns. Off when absent |
 
-A path that is both owned and neutral counts as neutral, so the domain's terms stay out of it. Other fields in the file are ignored, so a plugin can keep its own settings in the same file.
+A path that is both owned and neutral counts as neutral, which keeps the domain's terms out of it. The guard ignores other fields in the file, which lets a plugin keep its own settings there.
+
+## A shared declaration
+
+Entries that are neutral to every domain, such as a folder every session may edit or a repo every domain may push to, belong in one declaration instead of in each domain's own. A `domain.json` with `"shared": true` lists only `neutral_servers`, `neutral_folders`, `neutral_repos` and `neutral_starts`. The guard adds those entries to whichever domain the session starts in.
+
+```json
+{ "name": "everywhere", "shared": true, "neutral_folders": ["~/.claude/settings.json"] }
+```
+
+A shared declaration owns nothing and has no terms, so it never fences anything. The guard refuses one that also lists `folders`, `scratch`, `repos`, `servers`, `terms`, `plugins` or `deny_unowned_start`: every call then asks until the file is fixed. A shared file that cannot be read makes every call ask too. With no domain declared, a shared declaration does nothing.
 
 ## An example with two domains
 

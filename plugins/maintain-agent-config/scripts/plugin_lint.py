@@ -7,7 +7,11 @@ another plugin's code, the files copied between plugins, the plugin cycles and m
 dependencies, and the command hooks in `hooks.json`. A baseline file lists the violations that
 already exist: only an entry beyond the baseline fails, and the baseline only shrinks.
 
-  python3 plugin_lint.py --plugins DIR [DIR ...] --baseline FILE [--allow FILE] [--update-baseline]
+With `--layers FILE` it also holds the layer rule: a layers file maps each marketplace name to a rank,
+and nothing may point to a marketplace of the same or a higher rank than its own, by a dependency or by
+name. The ranks are data the outermost layer supplies, so this script names no marketplace.
+
+  python3 plugin_lint.py --plugins DIR [DIR ...] --baseline FILE [--allow FILE] [--layers FILE] [--update-baseline]
 """
 
 import argparse
@@ -62,6 +66,81 @@ def declared_dependencies(plugin_dir):
         if isinstance(name, str):
             names.append(name.split("@")[0])
     return names
+
+
+def dependency_refs(plugin_dir):
+    """(plugin name, marketplace or None) for each dependency in a plugin's plugin.json."""
+    try:
+        data = json.loads((plugin_dir / ".claude-plugin" / "plugin.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+    refs = []
+    for dep in data.get("dependencies") or []:
+        name = dep.get("name") if isinstance(dep, dict) else dep
+        if isinstance(name, str):
+            plugin, _, market = name.partition("@")
+            refs.append((plugin, market or None))
+    return refs
+
+
+def marketplace_file(base):
+    try:
+        return json.loads((Path(base) / ".claude-plugin" / "marketplace.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+
+
+def load_layers(path):
+    """marketplace -> rank, or None when the file exists and cannot be read."""
+    try:
+        data = json.loads(Path(path).read_text(encoding="utf-8"))
+        return {name: int(rank) for name, rank in (data.get("layers") or data).items()}
+    except (OSError, ValueError, TypeError, AttributeError):
+        return None
+
+
+def layer_problems(plugins, ranks):
+    """Failures with no baseline: an unranked marketplace, or a dependency that points outward or sideways."""
+    problems = []
+    seen_bases = {}
+    for name, root in plugins.items():
+        base = root.parent
+        seen_bases[base] = marketplace_file(base).get("name")
+        mine = seen_bases[base]
+        if mine not in ranks:
+            problems.append(f"layer-unranked: {name} sits in marketplace {mine!r}, which has no rank in the layers file")
+            continue
+        for plugin, market in dependency_refs(root):
+            target = market or mine
+            if target not in ranks:
+                problems.append(f"layer-unranked: {name} depends on {plugin}@{target}, and {target!r} has no rank in the layers file")
+            elif target != mine and ranks[target] >= ranks[mine]:
+                problems.append(f"layer-outward: {name} (rank {ranks[mine]}) depends on {plugin}@{target} (rank {ranks[target]}); a dependency may only point to a lower rank, so move the shared part inward or drop the dependency")
+    for base, mine in seen_bases.items():
+        if mine not in ranks:
+            continue
+        for target in marketplace_file(base).get("allowCrossMarketplaceDependenciesOn") or []:
+            if target in ranks and target != mine and ranks[target] >= ranks[mine]:
+                problems.append(f"layer-outward: marketplace {mine} (rank {ranks[mine]}) allows dependencies on {target} (rank {ranks[target]}), which is not a lower rank")
+    return problems
+
+
+def layer_names(plugins, ranks):
+    """(layer-name, plugin, marketplace, file) -> count, for each file that names a marketplace of the same or a higher rank than its own."""
+    counts = collections.Counter()
+    for name, root in plugins.items():
+        mine = marketplace_file(root.parent).get("name")
+        if mine not in ranks:
+            continue
+        outward = sorted((m for m, r in ranks.items() if m != mine and r >= ranks[mine]), key=len, reverse=True)
+        if not outward:
+            continue
+        pattern = re.compile(r"(?<![\w-])(" + "|".join(re.escape(m) for m in outward) + r")(?![\w-])")
+        for path in walk_files(root):
+            for line in read_text(path).splitlines():
+                for match in pattern.finditer(line):
+                    counts[("layer-name", name, match.group(1), str(path.relative_to(root)))] += 1
+    return counts
 
 
 def walk_files(plugin_dir):
@@ -225,18 +304,20 @@ def graph_problems(plugins):
     return problems
 
 
-def collect(plugin_dirs, allowed=frozenset(), ignore=frozenset(), exempt=()):
+def collect(plugin_dirs, allowed=frozenset(), ignore=frozenset(), exempt=(), ranks=None):
     plugins = find_plugins(plugin_dirs, ignore)
     counts = collections.Counter()
     for found in (name_hits(plugins), copied_files(plugins), classic_hooks(plugins, allowed), model_hits(plugins)):
         counts.update(found)
+    if ranks:
+        counts.update(layer_names(plugins, ranks))
     declared = {name: set(declared_dependencies(root)) for name, root in plugins.items()}
     for key in list(counts):
         rule, a, b, _file = key
         if (a, _file) in exempt:
             del counts[key]
             continue
-        if rule == "copied-file":
+        if rule in ("copied-file", "layer-name"):
             continue
         if b in declared.get(a, ()):
             del counts[key]
@@ -284,14 +365,19 @@ def write_baseline(path, counts):
     Path(path).write_text(json.dumps(entries, indent=1) + "\n", encoding="utf-8")
 
 
-def lint(plugin_dirs, baseline_path, allow_path=None):
+def lint(plugin_dirs, baseline_path, allow_path=None, layers_path=None):
     """Return (failures, notices). A failure is a violation beyond the baseline."""
     allowed = load_allowed(allow_path) if allow_path else frozenset()
     ignore = load_ignored(allow_path) if allow_path else frozenset()
     exempt = load_exempt(allow_path) if allow_path else {}
-    plugins, counts = collect(plugin_dirs, allowed, ignore, exempt)
+    ranks = load_layers(layers_path) if layers_path else None
+    if layers_path and ranks is None:
+        return [f"the layers file {layers_path} cannot be read"], []
+    plugins, counts = collect(plugin_dirs, allowed, ignore, exempt, ranks)
     baseline = load_baseline(baseline_path)
     failures = list(graph_problems(plugins))
+    if ranks:
+        failures += layer_problems(plugins, ranks)
     if baseline is None:
         return failures + [f"the baseline {baseline_path} exists and cannot be read"], []
     for key, n in sorted(counts.items()):
@@ -309,13 +395,15 @@ def main():
     ap.add_argument("--plugins", nargs="+", required=True)
     ap.add_argument("--baseline", required=True)
     ap.add_argument("--allow")
+    ap.add_argument("--layers", help="a JSON file mapping each marketplace name to a rank; nothing may point to the same or a higher rank")
     ap.add_argument("--update-baseline", action="store_true", help="write the baseline from today's violations, never adding to an existing one")
     args = ap.parse_args()
     if args.update_baseline:
         allowed = load_allowed(args.allow) if args.allow else frozenset()
         ignore = load_ignored(args.allow) if args.allow else frozenset()
         exempt = load_exempt(args.allow) if args.allow else {}
-        _plugins, counts = collect(args.plugins, allowed, ignore, exempt)
+        ranks = load_layers(args.layers) if args.layers else None
+        _plugins, counts = collect(args.plugins, allowed, ignore, exempt, ranks)
         old = load_baseline(args.baseline)
         if old is None:
             print(f"refusing to write: {args.baseline} exists and cannot be read")
@@ -325,7 +413,7 @@ def main():
         write_baseline(args.baseline, counts)
         print(f"baseline holds {sum(counts.values())} violations in {len(counts)} entries")
         return 0
-    failures, notices = lint(args.plugins, args.baseline, args.allow)
+    failures, notices = lint(args.plugins, args.baseline, args.allow, args.layers)
     for line in failures:
         print("FAIL", line)
     for line in notices:

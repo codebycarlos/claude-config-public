@@ -4,7 +4,7 @@
 
 ```sh
 python3 scripts/plugin_lint.py --plugins plugins/ ../other-repo/plugins \
-  --baseline lint-baseline.json --allow lint-allow.json
+  --baseline lint-baseline.json --allow lint-allow.json --layers layers.json
 ```
 
 ## Rules
@@ -22,6 +22,22 @@ A plugin may name another plugin only through a `dependencies` entry in its own 
 | reserved prefix | A plugin name starting with a reserved prefix |
 | `model-name` | A model name in a plugin file, outside `models.json` |
 | `model-pin` | An agent or skill `model:` line that differs from `models.json` |
+
+## Layers
+
+With `--layers`, the lint also holds the [layer rule](architecture.md): nothing points to a marketplace of the same or a higher rank than its own. The file maps each marketplace to a rank, lowest innermost:
+
+```json
+{ "layers": { "core-market": 1, "domain-market": 2, "personal-market": 3 } }
+```
+
+| Rule | Finds |
+|---|---|
+| `layer-outward` | A dependency, or an allowed cross-marketplace dependency, that points to the same or a higher rank. It has no baseline |
+| `layer-unranked` | A marketplace the layers file does not list. It has no baseline |
+| `layer-name` | A file that names a marketplace of the same or a higher rank. It counts against the baseline |
+
+Fix `layer-outward` by moving the shared part inward or dropping the dependency. Fix `layer-name` by removing the name. Without `--layers` none of these run.
 
 ## The baseline
 

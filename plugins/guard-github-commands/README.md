@@ -9,6 +9,6 @@ Guards for git and GitHub work: commits, branches, pushes, merges and pull reque
 | PR text guards | Check descriptions and commit messages before they go out |
 | Stranded-work check | Warns about uncommitted work when you switch branch |
 
-Scripts: `scripts/check-stack.py` checks a pull request stack, and `scripts/why-this-change.py` lists whitespace and move-only changes in a diff.
+Scripts: `scripts/check-stack.py` checks a pull request stack. The `why-this-change` command, on the Bash tool's `PATH` while the plugin is enabled, lists whitespace and move-only changes in a diff: `why-this-change <base> HEAD`.
 
 Details: [`docs/switches.md`](docs/switches.md) has the merge rule and the environment switches.

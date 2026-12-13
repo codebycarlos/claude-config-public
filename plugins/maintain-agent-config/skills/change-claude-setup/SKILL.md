@@ -108,6 +108,7 @@ labels are registered with launchd.
 
    A skill `description` is at most 1024 characters, in the third person, and says what the
    skill does and when to use it, because the model chooses the skill from that text alone.
+   Where a file belongs, which layer owns it and what it may name: `docs/architecture.md` in this plugin.
    Sources: the Agent Skills best practices
    (https://platform.claude.com/docs/en/agents-and-tools/agent-skills/best-practices) and the
    plugins reference (https://code.claude.com/docs/en/plugins-reference).

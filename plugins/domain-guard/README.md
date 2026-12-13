@@ -18,6 +18,8 @@ The plugin holds no domain data. Any plugin you enable can declare a domain in a
 }
 ```
 
+A declaration with `"shared": true` lists only neutral entries and adds them to every domain, so a folder every domain may write to is declared once. See [declare a domain](docs/declare-a-domain.md).
+
 ## What it does
 
 | Session started in | A write to | Result |

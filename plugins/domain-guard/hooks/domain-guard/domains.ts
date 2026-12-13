@@ -10,13 +10,26 @@ import type { Domain, Io, Other } from './guard'
 
 type Engine = any
 
-export type Declaration = { plugin: string; name: string; precedence: number; data: Record<string, unknown> }
+export type Declaration = { plugin: string; name: string; precedence: number; data: Record<string, unknown>; shared?: boolean }
+
+const SHARED_KEYS = ['neutral_servers', 'neutral_folders', 'neutral_repos', 'neutral_starts']
+const OWNING_KEYS = ['folders', 'scratch', 'repos', 'servers', 'terms', 'plugins']
 
 export type Found = { declarations: Declaration[]; problems: string[] }
 
 export type Chosen = { domain: Domain; name: string } | { problem: string }
 
 const UNOWNED = 'no declared domain'
+
+/** Why a shared declaration cannot be trusted, or undefined: it may add neutral entries and nothing that owns or fences. */
+export function sharedProblem(data: Record<string, unknown>): string | undefined {
+  for (const key of OWNING_KEYS) {
+    const value = data[key]
+    if (Array.isArray(value) ? value.length > 0 : value !== undefined) return `a shared declaration may only list neutral entries, and it lists ${key}`
+  }
+  if (data.deny_unowned_start !== undefined) return 'a shared declaration may only list neutral entries, and it sets deny_unowned_start'
+  return undefined
+}
 
 function asObject(value: unknown): Record<string, unknown> | undefined {
   return typeof value === 'object' && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : undefined
@@ -50,7 +63,8 @@ export async function discover($: Engine): Promise<Found> {
       problems.push(`${key}: domain.json cannot be read: ${String(error)}`)
       continue
     }
-    const problem = dataProblem(data)
+    const shared = data?.shared === true
+    const problem = shared && data ? sharedProblem(data) : dataProblem(data)
     if (problem || !data) {
       problems.push(`${key}: domain.json cannot be used: ${problem}`)
       continue
@@ -61,6 +75,7 @@ export async function discover($: Engine): Promise<Found> {
       name: typeof data.name === 'string' && data.name !== '' ? data.name : plugin,
       precedence: Number.isInteger(data.precedence) ? (data.precedence as number) : 0,
       data,
+      ...(shared ? { shared: true } : {}),
     })
   }
   return { declarations, problems }
@@ -71,16 +86,27 @@ function strings(data: Record<string, unknown>, key: string): string[] {
 }
 
 /** The domain a session started in `start` belongs to, with every other declaration as its fence. */
-export async function pick(io: Io, declarations: Declaration[], start: string): Promise<Chosen> {
+export async function pick(io: Io, all: Declaration[], start: string): Promise<Chosen> {
+  const shared = all.filter(d => d.shared)
+  const declarations = all.filter(d => !d.shared)
   if (declarations.length === 0) return { problem: 'no plugin declares a domain' }
+  for (const d of shared) {
+    const problem = sharedProblem(d.data)
+    if (problem) return { problem: `${d.plugin}: ${problem}` }
+  }
   for (const d of declarations) {
     const problem = dataProblem(d.data)
     if (problem) return { problem: `${d.plugin}: ${problem}` }
   }
+  const withShared = (data: Record<string, unknown>): Record<string, unknown> => {
+    const merged = { ...data }
+    for (const key of SHARED_KEYS) merged[key] = [...strings(data, key), ...shared.flatMap(d => strings(d.data, key))]
+    return merged
+  }
   const owners: Declaration[] = []
   for (const d of declarations) if (await ownsStart(await load(io, d.data), io, start)) owners.push(d)
   if (owners.length === 0) {
-    const union = (key: string) => declarations.flatMap(d => strings(d.data, key))
+    const union = (key: string) => [...declarations, ...shared].flatMap(d => strings(d.data, key))
     const data = {
       folders: [],
       scratch: union('scratch'),
@@ -96,5 +122,5 @@ export async function pick(io: Io, declarations: Declaration[], start: string): 
   }
   const others: Other[] = []
   for (const d of declarations) if (d !== first) others.push(await otherOf(io, d.name, d.data))
-  return { domain: await load(io, first!.data, others), name: first!.name }
+  return { domain: await load(io, withShared(first!.data), others), name: first!.name }
 }

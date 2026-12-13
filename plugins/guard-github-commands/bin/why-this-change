@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+# why-this-change <base> <head> [--repo PATH]: lists the diff lines a reviewer will ask "why this change?" about.
+exec python3 "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/../scripts/why-this-change.py" "$@"

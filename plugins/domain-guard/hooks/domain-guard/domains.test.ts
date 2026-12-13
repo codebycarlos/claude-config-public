@@ -131,3 +131,55 @@ test('discover reports an installed plugins list it cannot read', async () => {
   expect((await discover(machine({}, {}))).problems[0]).toMatch(/the installed plugins cannot be read/)
   expect((await discover(machine({ [LIST]: '{"plugins": []}' }, {}))).problems[0]).toMatch(/no plugins object/)
 })
+
+// A shared declaration owns nothing and adds neutral entries to whichever domain the session is in.
+const bare = { ...acmeData, neutral_folders: [], neutral_repos: [], neutral_servers: [], neutral_starts: [] }
+const BARE = decl('bare-data', bare)
+const SHARED = decl('shared-data', { name: 'shared', shared: true, neutral_folders: [`${ROOT}/other`], neutral_repos: ['me/tools'], neutral_starts: [`${ROOT}/setup`] }, 0)
+const shared = { ...SHARED, shared: true }
+
+test('without a shared declaration a write into a folder only it lists is refused', async () => {
+  expect(await run([BARE], 'acme', 'touch x', 'other')).toBe(true)
+})
+
+test('a shared declaration makes its neutral folders neutral for every domain', async () => {
+  expect(await run([BARE, shared], 'acme', 'touch x', 'other')).toBe(false)
+  expect(await run([BARE, ZETA, shared], 'zeta', 'touch x', 'other')).toBe(false)
+})
+
+test('a neutral folder from a shared declaration still refuses the domain terms', async () => {
+  expect(await run([BARE, shared], 'acme', 'echo AC-12 >> @ROOT@/other/a'.replaceAll('@ROOT@', ROOT), 'acme')).toBe(true)
+  expect(await run([BARE, shared], 'acme', 'echo hello >> @ROOT@/other/a'.replaceAll('@ROOT@', ROOT), 'acme')).toBe(false)
+})
+
+test('a shared declaration alone is not a domain', async () => {
+  const chosen = await pick(fixtureIo(), [shared], `${ROOT}/acme`)
+  expect('problem' in chosen && chosen.problem).toMatch(/no plugin declares a domain/)
+})
+
+test('a shared declaration that lists folders, repos, servers or terms is a problem', async () => {
+  for (const extra of [{ folders: ['/x'] }, { repos: ['a/b'] }, { servers: ['s'] }, { terms: ['x'] }, { deny_unowned_start: true }]) {
+    const bad = { ...shared, data: { ...shared.data, ...extra } }
+    const chosen = await pick(fixtureIo(), [BARE, bad], `${ROOT}/acme`)
+    expect('problem' in chosen && chosen.problem).toMatch(/^shared-data: a shared declaration may only list neutral entries/)
+  }
+})
+
+test('discover reads a shared declaration with no folders, and refuses one that owns something', async () => {
+  const $ = machine({ [LIST]: installed('s@m', 'o@m'), '/p/s/domain.json': JSON.stringify({ shared: true, neutral_folders: ['/n'] }), '/p/o/domain.json': JSON.stringify({ shared: true, folders: ['/x'] }) }, { 's@m': true, 'o@m': true })
+  const found = await discover($)
+  expect(found.declarations.map(d => [d.plugin, d.shared])).toEqual([['s', true]])
+  expect(found.problems[0]).toMatch(/^o@m: domain.json cannot be used: a shared declaration may only list neutral entries/)
+})
+
+test('an unreadable shared declaration is a problem, so the call asks', async () => {
+  const $ = machine({ [LIST]: installed('s@m'), '/p/s/domain.json': '{ nope' }, { 's@m': true })
+  expect((await discover($)).problems[0]).toMatch(/^s@m: domain.json cannot be read/)
+})
+
+test('neutral starts from a shared declaration apply when no domain owns the start folder', async () => {
+  const strict = decl('strict-data', { ...zetaData, deny_unowned_start: true })
+  const at = (start: string) => run([ACME, strict, shared], start, 'touch x', start)
+  expect(await at('setup')).toBe(false)
+  expect(await at('other')).toBe(true)
+})

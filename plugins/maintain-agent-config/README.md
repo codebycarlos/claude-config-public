@@ -28,6 +28,7 @@ skipped, and exits 1 when any failed.
 
 - [Deploying](docs/deploy.md): what the deploy copies, what it never touches, and the order for removing a plugin.
 - [The health check](docs/health-check.md): the check groups and how a skipped check differs from a failed one.
-- [Plugin lint](docs/plugin-lint.md): the coupling rules, the baseline and the allow list.
+- [Architecture](docs/architecture.md): the layers, the rule that dependencies point inward, and how the lint holds it.
+- [Plugin lint](docs/plugin-lint.md): the coupling and layer rules, the baseline and the allow list.
 - [Settings and models](docs/settings-and-models.md): syncing settings, the public example and `models.json`.
 - [The guards](docs/guards.md): the four mods and the two guides they carry.
