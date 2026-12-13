@@ -28,7 +28,7 @@ folder, so you can copy one on its own.
 | `maintain-agent-config` | `change-claude-setup`, `check-claude-setup`, the deploy and doctor scripts, the memory guard |
 | `design-ui-mockups` | `design-canvas-mockup`, `match-figma-motion`, a guard against unverified UI claims |
 | `fix-chrome-extension-connection` | Diagnoses and fixes Claude in Chrome connection failures |
-| `add-local-instructions` | Your own instructions for a skill or agent in a shared plugin, without forking it |
+| `plugin-overrides` | Your own instructions for a skill or agent in another plugin, without forking it |
 | `rules-matcher` | Matches work against a pack of rule files and reports the files not read since they changed, so others can write skills on their own rules |
 | `domain-guard` | Keeps a session's writes inside the domain it started in, and its repos free of the other domains' words, from the domains plugins declare |
 | `open-diffs-in-zed` | `open-in-zed` and the `open-zed-diff` tool |

@@ -1,33 +1,31 @@
-# add-local-instructions
+# plugin-overrides
 
-Adds your own instructions to a skill or agent in a shared plugin, for you or for one repo, without forking the plugin. The shared plugin keeps the shared behaviour, and your text arrives with it when the skill or agent runs. Use it when a shared plugin is nearly right and you want to add rules to it.
+Adds your own instructions to a skill or agent in another plugin, without forking it. The shared plugin keeps its text, and yours arrives with it when the skill or agent runs.
 
-[Add instructions to shared plugins](docs/add-instructions-to-shared-plugins.md) covers the three scopes, the file names and two examples.
+## What an override looks like
 
-## Where the files go
+An override is a short Markdown file named for the skill or agent it adds to. For the `team-reviews` skill, it sits at `overrides/team-reviews/skills/team-reviews/SKILL.md`:
 
-| Scope | File | Who sees it |
+```md
+- Open pull requests as drafts. I mark them ready for review myself.
+- Put the ticket key at the start of the pull request title.
+```
+
+## Where overrides live
+
+| Scope | Folder | Who sees it |
 |---|---|---|
-| User | `<config dir>/plugin-instructions/<plugin>/skills/<skill>/SKILL.md` or `.../agents/<agent>.md` | You, in every project |
-| Project | `<project>/.claude/plugin-instructions/<plugin>/skills/<skill>/SKILL.md` or `.../agents/<agent>.md` | Everyone who clones the repo |
-| Local | the project folder, `SKILL.local.md` or `<agent>.local.md` | You, in this repo |
+| Plugin | an `overrides/` folder at the root of any enabled plugin | Everyone who installs that plugin |
+| Project | `<project>/.claude/plugin-instructions/` | Everyone who clones the repo |
+| Local | the same folder, as `SKILL.local.md` or `<agent>.local.md` | You, in this repo |
 
-The config dir is `$CLAUDE_CONFIG_DIR`, else `~/.claude`. Add this line to `.gitignore` so local files stay out of the repo:
+Inside each folder the path is `<plugin>/skills/<skill>/SKILL.md` or `<plugin>/agents/<agent>.md`.
 
-```
-.claude/plugin-instructions/**/*.local.md
-```
+## Guides
 
-## Try asking
-
-- "Make my team's pull-request plugin open every pull request as a draft."
-- "Which of my plugin instructions apply to review-pull-requests?"
-- "Write an instruction for the adversarial-reviewer agent that makes it run the tests first."
+- [Where overrides go](docs/where-overrides-go.md): the scopes, the file names, when the text arrives and how it is checked.
+- [Write an override](docs/write-an-override.md): how to word one, with two examples.
 
 ## Needs
 
-- Python 3 on your PATH (`python` on Windows). The hook is a short Python script.
-
-## Source
-
-Made by the repo's author.
+Nothing to install. It is a mod, so a session loads it with the plugin.

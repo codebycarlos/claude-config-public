@@ -633,6 +633,39 @@ def plugins_enabled(ctx):
     return problems
 
 
+@check("hooks", "every override names a skill or agent that exists")
+def overrides_alive(ctx):
+    """A plugin's overrides/<plugin>/skills|agents files must name something the target plugin ships."""
+    folders = {name: path for _root, name, path in ctx.plugin_dirs()}
+    installed = {}
+    text = read_text(ctx.config / "plugins" / "installed_plugins.json")
+    if text:
+        try:
+            for key, entries in json.loads(text).get("plugins", {}).items():
+                if entries and entries[0].get("installPath"):
+                    installed.setdefault(key.split("@")[0], Path(entries[0]["installPath"]))
+        except ValueError:
+            pass
+    problems = []
+    for host, folder in sorted(folders.items()):
+        base = folder / "overrides"
+        if not base.is_dir():
+            continue
+        for target_dir in sorted(p for p in base.iterdir() if p.is_dir()):
+            target = folders.get(target_dir.name) or installed.get(target_dir.name)
+            label = f"{host}: overrides/{target_dir.name}"
+            if target is None or not target.is_dir():
+                problems.append(f"{label} names a plugin that is not installed")
+                continue
+            for skill in sorted(p for p in (target_dir / "skills").glob("*") if p.is_dir()):
+                if not (target / "skills" / skill.name).is_dir() and not (target / "commands" / f"{skill.name}.md").is_file():
+                    problems.append(f"{label}/skills/{skill.name} names a skill the plugin does not ship")
+            for agent in sorted((target_dir / "agents").glob("*.md")):
+                if not (target / "agents" / agent.name).is_file():
+                    problems.append(f"{label}/agents/{agent.name} names an agent the plugin does not ship")
+    return problems
+
+
 @check("hooks", "installed plugin copies match their source folders")
 def plugin_cache_current(ctx):
     installed_file = ctx.config / "plugins" / "installed_plugins.json"

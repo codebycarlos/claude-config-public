@@ -40,9 +40,9 @@
       "description": "Changing and checking the Claude configuration: how the repos deploy, the health check, the memory permanence guard and the deploy-drift guard"
     },
     {
-      "name": "add-local-instructions",
-      "source": "./add-local-instructions",
-      "description": "Add your own text to skills and agents of shared plugins"
+      "name": "plugin-overrides",
+      "source": "./plugin-overrides",
+      "description": "Add your own instructions to skills and agents of other plugins, from a project, a local file or a plugin's overrides folder"
     },
     {
       "name": "fix-chrome-extension-connection",

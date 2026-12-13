@@ -26,7 +26,7 @@ version changes.
 | `guard-github-commands` | public | Bash command guards, push, merge and PR-text guards |
 | `design-ui-mockups` | public | mockups, Figma motion, UI proof and previews |
 | `fix-chrome-extension-connection` | public | the Chrome connection diagnosis skill and its mod |
-| `add-local-instructions` | public | your own additions to a shared plugin's skills and agents |
+| `plugin-overrides` | public | your own additions to another plugin's skills and agents, from a project, a local file or a plugin's `overrides/` folder |
 | `rules-matcher` | public | the rule-pack matcher and its freshness check |
 | `domain-guard` | public | the domain fence: reads each plugin's `domain.json`, refuses writes across domains in both directions |
 | `open-diffs-in-zed` | public | the open-in-zed skill and the open-zed-diff tool |

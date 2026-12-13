@@ -1,14 +1,14 @@
 {
-  "name": "add-local-instructions",
-  "version": "0.2.8",
-  "description": "Adds your own instructions to a skill or agent in a shared plugin, for you or for one repo, without forking the plugin.",
+  "name": "plugin-overrides",
+  "version": "0.3.0",
+  "description": "Adds extra instructions to a skill or agent in another plugin, from your project, a local file or an overrides folder in a plugin, without forking it.",
   "author": {
     "name": "claude-config-public"
   },
   "keywords": [
     "skills",
     "agents",
-    "hooks",
+    "overrides",
     "instructions",
     "customisation"
   ]
