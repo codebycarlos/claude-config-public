@@ -72,4 +72,22 @@ with tempfile.TemporaryDirectory() as tmp:
     failures, notices = lint.lint(dirs, baseline, allow)
     check("a shrunk violation is a notice", len(notices), 1)
 
+    check("two scripts in one command are not matched by the first", lint.hook_script("python3 run.py && python3 other.py"), "python3 run.py && python3 other.py")
+    check("one script is keyed by its name", lint.hook_script('python3 "${CLAUDE_PLUGIN_ROOT}/hooks/run.py"'), "run.py")
+
+    broken = base / "broken.json"
+    broken.write_text("{bad")
+    check("an unreadable baseline is None", lint.load_baseline(broken), None)
+    check("an empty baseline is an empty dict", lint.load_baseline(_empty := (base / "empty.json")) , {})
+    _empty.write_text("[]")
+    check("a baseline of [] reads as empty", lint.load_baseline(_empty), {})
+
+    (base / "plugins" / "beta" / "tests").mkdir()
+    (base / "plugins" / "beta" / "tests" / "t.py").write_text("alpha")
+    check("code in a tests folder is linted", ("name-in-code", "beta", "alpha", "tests/t.py") in lint.collect(dirs)[1], True)
+    plugins, counts = lint.collect(dirs, exempt={("beta", "tests/t.py"): "fixture"})
+    check("an exempt path is dropped", ("name-in-code", "beta", "alpha", "tests/t.py") in counts, False)
+    plugins, _ = lint.collect(dirs, ignore=frozenset({"beta"}))
+    check("an ignored plugin is not found", "beta" in plugins, False)
+
 sys.exit(1 if failed else 0)

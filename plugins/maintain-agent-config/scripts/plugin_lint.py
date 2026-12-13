@@ -19,7 +19,7 @@ import re
 import sys
 from pathlib import Path
 
-SKIP_DIRS = {"node_modules", ".git", "__pycache__", "tests", "test", "worktrees", ".venv"}
+SKIP_DIRS = {"node_modules", ".git", "__pycache__", "worktrees", ".venv"}
 CODE_EXT = {".py", ".ts", ".tsx", ".js", ".mjs", ".sh", ".json", ".ps1", ".cs"}
 COPY_EXT = {".py", ".ts", ".tsx", ".js", ".sh", ".json", ".md"}
 RESERVED_PREFIXES = ("claude-", "anthropic-", "anthropics-", "cc-plugin-")
@@ -66,8 +66,6 @@ def walk_files(plugin_dir):
         dirnames[:] = [d for d in dirnames if d not in SKIP_DIRS]
         for name in filenames:
             if name.endswith((".pyc", ".test.ts", ".test.tsx")):
-                continue
-            if name == "plugin.json":
                 continue
             yield Path(dirpath) / name
 
@@ -131,8 +129,10 @@ def copied_files(plugins):
 
 
 def hook_script(command):
-    found = re.search(r"[\w.-]+\.(?:py|sh|mjs|js|ts|ps1)\b", command)
-    return found.group(0) if found else command
+    found = re.findall(r"[\w.-]+\.(?:py|sh|mjs|js|ts|ps1)\b", command)
+    if len(set(found)) == 1:
+        return found[0]
+    return command
 
 
 def classic_hooks(plugins, allowed):
@@ -228,11 +228,14 @@ def load_exempt(path):
 
 
 def load_baseline(path):
+    """The baseline as a dict, or None when the file exists and cannot be read."""
+    if not Path(path).exists():
+        return {}
     try:
         entries = json.loads(Path(path).read_text(encoding="utf-8"))
-    except (OSError, ValueError, TypeError):
-        return {}
-    return {(e["rule"], e["from"], e["to"], e["file"]): e["count"] for e in entries}
+        return {(e["rule"], e["from"], e["to"], e["file"]): e["count"] for e in entries}
+    except (OSError, ValueError, TypeError, KeyError):
+        return None
 
 
 def write_baseline(path, counts):
@@ -248,6 +251,8 @@ def lint(plugin_dirs, baseline_path, allow_path=None):
     plugins, counts = collect(plugin_dirs, allowed, ignore, exempt)
     baseline = load_baseline(baseline_path)
     failures = list(graph_problems(plugins))
+    if baseline is None:
+        return failures + [f"the baseline {baseline_path} exists and cannot be read"], []
     for key, n in sorted(counts.items()):
         if n > baseline.get(key, 0):
             rule, a, b, rel = key
@@ -271,7 +276,10 @@ def main():
         exempt = load_exempt(args.allow) if args.allow else {}
         _plugins, counts = collect(args.plugins, allowed, ignore, exempt)
         old = load_baseline(args.baseline)
-        if old:
+        if old is None:
+            print(f"refusing to write: {args.baseline} exists and cannot be read")
+            return 1
+        if Path(args.baseline).exists():
             counts = collections.Counter({k: min(n, old[k]) for k, n in counts.items() if k in old})
         write_baseline(args.baseline, counts)
         print(f"baseline holds {sum(counts.values())} violations in {len(counts)} entries")

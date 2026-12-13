@@ -3,7 +3,7 @@ import { hookWarning } from './logic'
 
 /** Warns, never blocks: tells the agent to write a mod when it adds a command hook to a plugin. */
 export const register: Register = on => {
-  on('tool.call', { tool: /^(Write|Edit|MultiEdit)$/ }, async ($, e, next) => {
+  on('tool.call', { tool: /^(Write|Edit|MultiEdit|Bash|REPL)$/ }, async ($, e, next) => {
     let note: string | undefined
     try {
       note = hookWarning(e.tool as string, e as unknown as Record<string, any>)

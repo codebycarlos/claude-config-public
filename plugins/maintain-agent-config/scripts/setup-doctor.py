@@ -458,7 +458,9 @@ def plugin_coupling(ctx):
     lint = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(lint)
     failures, notices = lint.lint([r / "plugins" for r in ctx.roots], baseline, ctx.private / "lint-allow.json")
-    return failures + notices
+    for note in notices:
+        print("       note:", note, file=sys.stderr)
+    return failures
 
 
 @check("hooks", "every registered hook command points at a file that exists")
@@ -665,6 +667,32 @@ def plugin_cache_current(ctx):
                 problems.append(f"{key}: {sub} differs from the installed copy: bump the version in plugin.json, then deploy")
                 break
     return problems
+
+
+@check("hooks", "no installed plugin lacks a dependency it declares")
+def plugin_dependencies_met(ctx):
+    try:
+        result = subprocess.run(["claude", "plugin", "list", "--json"], capture_output=True, text=True, timeout=60)
+        listed = json.loads(result.stdout)
+    except (OSError, subprocess.SubprocessError, ValueError) as exc:
+        raise Skip(f"claude plugin list --json did not run: {exc}")
+    return [f"{p.get('id')}: {json.dumps(p.get('errorDetails'))}" for p in listed if "dependency-unsatisfied" in json.dumps(p)]
+
+
+@check("writing", "WRITING_VOICE_DIR points at the voice folder")
+def voice_dir_set(ctx):
+    if not ctx.private:
+        raise Skip("no private half")
+    text = read_text(ctx.config / "settings.json")
+    try:
+        folder = (json.loads(text or "{}").get("env") or {}).get("WRITING_VOICE_DIR")
+    except ValueError:
+        return ["settings.json does not parse"]
+    if not folder:
+        return ["settings.json env has no WRITING_VOICE_DIR, so a session falls back to the old files under the config dir"]
+    if not (Path(folder).expanduser() / "writing-samples").is_dir():
+        return [f"WRITING_VOICE_DIR {folder} has no writing-samples folder"]
+    return []
 
 
 @check("hooks", "claude plugin validate passes on every plugin and both marketplaces")
