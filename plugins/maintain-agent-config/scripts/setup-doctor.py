@@ -446,6 +446,21 @@ def paths_in_command(cmd):
     return found
 
 
+@check("hooks", "no plugin names another undeclared, and no new classic hook")
+def plugin_coupling(ctx):
+    lint_path = ctx.repo / "plugins" / "maintain-agent-config" / "scripts" / "plugin_lint.py"
+    if ctx.private is None:
+        raise Skip("no private half to hold the lint baseline")
+    baseline = ctx.private / "lint-baseline.json"
+    if not baseline.exists():
+        raise Skip("no lint-baseline.json in the private half")
+    spec = importlib.util.spec_from_file_location("plugin_lint", lint_path)
+    lint = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(lint)
+    failures, notices = lint.lint([r / "plugins" for r in ctx.roots], baseline, ctx.private / "lint-allow.json")
+    return failures + notices
+
+
 @check("hooks", "every registered hook command points at a file that exists")
 def hook_paths_exist(ctx):
     problems = []

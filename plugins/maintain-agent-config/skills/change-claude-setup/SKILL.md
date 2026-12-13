@@ -214,6 +214,8 @@ An agent file pins `model` and `effort` in its frontmatter.
 
 A hook is the enforcement layer under an instruction file: the file asks, the hook makes sure.
 
+Write it as a mod unless the engine blocks one: a mod cannot write settings, hold a subagent from stopping, or act after a subagent's worktree exists. The plugin lint fails the deploy on a command hook missing from its allow list, and a warning mod tells an agent when it writes one into `hooks.json`. The steps below cover the few that stay.
+
 1. Write it in the owning plugin's `hooks/`, following the pattern of an existing hook in the plugin: drain stdin so Claude Code never blocks, then print one JSON object.
    `systemMessage` addresses the author, and a non-zero exit with a message on stderr blocks the
    action. Load helpers from the plugin's own folder (`sys.path.insert(0, <plugin root>/hooks/lib)`), never from `~/.claude/lib`.
