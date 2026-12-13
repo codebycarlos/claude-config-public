@@ -19,7 +19,11 @@ The guard looks at calls that can write: the file tools, `Bash`, and connector c
 
 ## Asking and refusing
 
-In the main session a refused call asks you with an allow or refuse choice. A subagent cannot ask, so its call is refused with a line telling it to ask in the main session.
+A call that crosses the fence is put to you in the engine's permission dialog. The dialog names the tool, the path or command, and the domain. The main session and a subagent are treated alike.
+
+If you refuse, or the session cannot ask (a `-p` run), the agent reads a refusal that says what the rule is and that it covers one call, not the task. It carries on with the rest of the work and lists the blocked call (tool, path or command, what it would change) in its final report, so the main session can run it.
+
+A call another plugin issues through `$.tool.call` is refused, because the engine turns every ask on such a call into an allow.
 
 Set `CLAUDE_DOMAIN_OVERRIDE=1` in a session's environment to let it through without asking.
 

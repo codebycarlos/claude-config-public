@@ -88,7 +88,6 @@ export type Payload = {
   cwd: string
 }
 
-export const MESSAGE = 'You are doing work outside of the specified domains.'
 const FILE_TOOLS = new Set(['Edit', 'Write', 'MultiEdit', 'NotebookEdit'])
 const FILE_TEXT_KEYS = ['content', 'new_string', 'new_source', 'edits']
 const WRITE_VERBS = new Set([

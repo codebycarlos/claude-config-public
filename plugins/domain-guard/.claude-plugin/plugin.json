@@ -1,6 +1,6 @@
 {
   "name": "domain-guard",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Keeps each session's writes inside the domain it started in, from the domains that installed plugins declare, and keeps every domain's words out of the repos it does not own",
   "author": {
     "name": "claude-config-public"

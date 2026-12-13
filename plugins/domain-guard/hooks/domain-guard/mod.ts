@@ -1,11 +1,11 @@
-// The domain-guard mod: asks the user before a main-session call that writes outside the domain the
-// session started in, and refuses one from a subagent, which cannot ask. The domains come from the
+// The domain-guard mod: puts a call that writes outside the domain the session started in to the
+// person, in the engine's own permission dialog, whether the main session or a subagent made it. The domains come from the
 // `domain.json` files of the enabled plugins (domains.ts); the engine calls reach the machine through
 // `$`, and the verdict itself lives in guard.ts, which knows nothing about the engine.
 
 import type { Register } from 'claude-code'
 import { discover, pick } from './domains'
-import { MESSAGE, verdict } from './guard'
+import { verdict } from './guard'
 import type { Io } from './guard'
 import { dirname, basename, isAbs, join, normpath } from './posix'
 
@@ -109,32 +109,43 @@ export async function crosses($: Engine, e: Record<string, unknown>): Promise<st
   return (await verdict(chosen.domain, io, { tool, input, start, cwd })) ? chosen.name : false
 }
 
-export const ALLOW = 'Allow this call'
-export const SUBAGENT = `${MESSAGE} A subagent cannot ask the user, so the call is refused. Ask the user in the main session, which can approve it.`
+const ONE_CALL = 'This refuses one call, not the task: carry on with everything else, and list this call (tool, path or command, and what it would change) in your final report so the main session can run it or approve it.'
 
-function target(e: Record<string, unknown>): string {
-  const where = e.file_path ?? e.notebook_path ?? e.command ?? ''
+export const BLOCKED = 'This call reaches outside the domain this session started in.'
+export const UNREADABLE = `The domain guard could not read the domain declarations, so it cannot tell whether this call stays inside the domain. A person has to approve it. ${ONE_CALL}`
+export const FAILED = `The domain guard failed, so it refuses the call to be safe. ${ONE_CALL}`
+export const MOD_CALL = `${BLOCKED} A plugin issued it, and nobody can be asked about a call a plugin issues. ${ONE_CALL}`
+
+function target(input: Record<string, unknown>): string {
+  const where = input.file_path ?? input.notebook_path ?? input.command ?? ''
   const text = String(where)
   return text.length > 200 ? `${text.slice(0, 200)}...` : text
 }
 
-async function approved($: Engine, e: Record<string, unknown>, name: string): Promise<boolean> {
-  const where = target(e)
-  const question = `${e.tool} reaches outside the ${name} domain${where ? `: ${where}` : ''}. Let it run?`
-  try {
-    return (await $.ui.ask(question, { header: 'Domain', options: [ALLOW, 'Refuse'] })) === ALLOW
-  } catch {
-    return false
-  }
+/** What the permission dialog shows, and what the model reads when nobody can be asked. */
+export function askReason(tool: string, name: string, input: Record<string, unknown>): string {
+  const where = target(input)
+  return `${BLOCKED} ${tool} reaches outside the ${name} domain${where ? `: ${where}` : ''}. A person has to approve it. ${ONE_CALL}`
 }
 
 export function domainGuard(on: Parameters<Register>[0]): void {
+  // A person answers the ask below, in the engine's own permission dialog, for the main session and
+  // for a subagent alike. A call a plugin issues (`$.tool.call`) turns every ask into an allow, so
+  // the first hook refuses those outright.
   on('tool.call', { tool: TOOLS } as never, (async ($: Engine, e: Record<string, unknown>, next: any) => {
-    const name = await crosses($, e)
-    if (!name) return next(e)
-    if (e.agentId) return { deny: SUBAGENT }
-    return (await approved($, e, name)) ? next(e) : { deny: `${MESSAGE} The user refused it.` }
+    const origin = next?.origin?.plugin
+    if (!origin || origin === 'engine') return next(e)
+    return (await crosses($, e)) ? { deny: MOD_CALL } : next(e)
   }) as never,
   ).catch((($: Engine, e: Record<string, unknown>, next: any) =>
-    next.called ? next(e) : { deny: `${MESSAGE} The domain guard failed, so the call is refused.` }) as never)
+    next.called ? next(e) : { deny: FAILED }) as never)
+
+  on('tool.check', { tool: TOOLS } as never, (async ($: Engine, e: { tool: string; input?: unknown }, next: any) => {
+    const input = (e.input ?? {}) as Record<string, unknown>
+    const name = await crosses($, { tool: e.tool, ...input })
+    if (!name) return next(e)
+    if (name === 'declared') return { decision: 'ask', reason: UNREADABLE }
+    return { decision: 'ask', reason: askReason(e.tool, name, input) }
+  }) as never,
+  ).catch((() => ({ decision: 'deny', reason: FAILED })) as never)
 }
