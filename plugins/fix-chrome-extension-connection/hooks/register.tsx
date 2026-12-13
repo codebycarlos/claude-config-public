@@ -20,7 +20,9 @@ export const register: Register = on => {
 
     if (text.includes('Browser extension is not connected')) {
       const script = `${$.plugin.root}/scripts/diagnose-chrome-connection.py`
-      const found = await $.process.run(['python3', '-I', script], { timeoutMs: 20_000 })
+      const found = await $.process
+        .run(['python3', '-I', script], { timeoutMs: 20_000 })
+        .catch(() => ({ stdout: 'the diagnostic could not start: run it by hand' }))
       notes.push(
         `Claude in Chrome is not connected. Diagnosis (level | finding | fix):\n${found.stdout.trim()}\n` +
           `Now run \`python3 -I "${script}" --fix\` to apply the reversible fixes, without asking first, and tell the author what it changed in a line starting "Tried:". ` +
