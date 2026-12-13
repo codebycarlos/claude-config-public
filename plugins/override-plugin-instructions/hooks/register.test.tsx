@@ -116,3 +116,48 @@ test('an agent whose overrides sit in a disabled plugin is spawned with the warn
   expect(spawned[0]).toMatch(/^override-plugin-instructions: off@m holds overrides for the pr:lonely agent[^]*\n\nTASK$/)
   expect(spawned[0]).not.toContain('OFF-LONELY')
 })
+
+function owns(on: any, answers: Record<string, { declared: boolean; owned: boolean }>, asked: string[] = []) {
+  on('tool.call', (_: any, e: any) => {
+    asked.push(`${e.tool}:${e.plugin}`)
+    return { result: JSON.stringify(answers[e.plugin] ?? { declared: false, owned: false }) }
+  })
+}
+
+test('an override applies in a folder the declaring domain owns', async ($, on) => {
+  const asked: string[] = []
+  wire($, on, files())
+  owns(on, { 'team-overrides@m': { declared: true, owned: true } }, asked)
+  expect((await skillCall($, 'pr:ship')).text).toContain('TEAM-SHIP')
+  expect(asked).toContain('mcp__fence-work-by-domain__owns:team-overrides@m')
+})
+
+test('an override is skipped in a folder another domain owns, and the project file still arrives', async ($, on) => {
+  wire($, on, files())
+  owns(on, { 'team-overrides@m': { declared: true, owned: false } })
+  const out = await skillCall($, 'pr:ship')
+  expect(out.text).not.toContain('TEAM-SHIP')
+  expect(out.text).toContain('PROJECT-SHIP')
+})
+
+test('an agent override is skipped the same way', async ($, on) => {
+  const spawned: string[] = []
+  wire($, on, files(), spawned)
+  owns(on, { 'team-overrides@m': { declared: true, owned: false } })
+  await $.agent.spawn({ prompt: 'TASK', subagentType: 'pr:rev' } as never)
+  expect(spawned).toEqual(['TASK'])
+})
+
+test('an override applies when no domain declares the plugin', async ($, on) => {
+  wire($, on, files())
+  owns(on, {})
+  expect((await skillCall($, 'pr:ship')).text).toContain('TEAM-SHIP')
+})
+
+test('an override applies when the fence plugin is not there to answer', async ($, on) => {
+  wire($, on, files())
+  on('tool.call', () => {
+    throw new Error('no such tool')
+  })
+  expect((await skillCall($, 'pr:ship')).text).toContain('TEAM-SHIP')
+})

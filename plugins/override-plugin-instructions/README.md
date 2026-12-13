@@ -10,6 +10,8 @@ Adds your own instructions to a skill or agent in another plugin, without forkin
 | Project | `<project>/.claude/plugin-instructions/` | Everyone who clones the repo |
 | Local | the same folder, as `SKILL.local.md` or `<agent>.local.md` | You, in this repo |
 
+A plugin that a domain declaration lists in its `plugins` adds its `overrides/` folder only to sessions started in that domain's folders. A plugin no declaration lists, or a setup without the fence plugin, adds it everywhere.
+
 Inside each folder the path is `<plugin>/skills/<skill>/SKILL.md` or `<plugin>/agents/<agent>.md`.
 
 ## Install

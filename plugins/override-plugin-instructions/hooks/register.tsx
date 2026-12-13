@@ -36,10 +36,25 @@ async function installedEntries($: any): Promise<Installed[]> {
   }
 }
 
+const OWNS_TOOL = 'mcp__fence-work-by-domain__owns'
+
+/** False only when a domain lists the plugin and the domain this session started in does not. A missing fence plugin or an unlisted plugin is open. */
+async function inDomain($: any, key: string): Promise<boolean> {
+  try {
+    const answer = await $.tool.call({ tool: OWNS_TOOL, plugin: key })
+    const text = typeof answer?.result === 'string' ? answer.result : JSON.stringify(answer?.result ?? {})
+    const owns = JSON.parse(text)
+    return !(owns.declared === true && owns.owned !== true)
+  } catch {
+    return true
+  }
+}
+
 async function overrideRoots($: any, io: Io, enabled: boolean): Promise<{ key: string; root: string }[]> {
   const roots: { key: string; root: string }[] = []
   for (const entry of await installedEntries($)) {
     if (entry.enabled !== enabled) continue
+    if (!(await inDomain($, entry.key))) continue
     const root = `${entry.path}/${FOLDER}`
     if ((await io.list(root).catch(() => [])).length) roots.push({ key: entry.key, root })
   }
