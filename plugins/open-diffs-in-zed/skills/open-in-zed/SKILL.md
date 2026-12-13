@@ -32,7 +32,7 @@ the surface.
 ranges, so a comparison of two revisions needs two trees built first: one holding
 the changed files as they were, one holding them as they are. `open-zed-diff` builds both.
 
-Call the `open-zed-diff` tool (`mcp__dev-tools__open-zed-diff`) with `from` and `to` (HEAD when left out) and an optional `name` for the snapshot pair. It builds the two trees under the session scratchpad, deletes a previous pair of the same name first, skips a file missing on one side, and opens the pair as described in "One window per session, run from the snapshot folder". It leaves binaries and lockfiles out and lists them in its answer.
+Call the `open-zed-diff` tool (`mcp__open-diffs-in-zed__open-zed-diff`) with `from` and `to` (HEAD when left out) and an optional `name` for the snapshot pair. It builds the two trees under the session scratchpad, deletes a previous pair of the same name first, skips a file missing on one side, and opens the pair as described in "One window per session, run from the snapshot folder". It leaves binaries and lockfiles out and lists them in its answer.
 
 Snapshot text files only. One binary file in either tree (a `.tiff` installer
 background did it) makes the directory diff open an empty window with no tab and
