@@ -27,5 +27,5 @@ Claude loads the skill that fits and follows it.
 
 - [The mockup flow](docs/mockup-flow.md): the three stages and what Claude asks of you in each.
 - [Matching Figma motion](docs/match-figma-motion.md): why it fits a recording, and the steps.
-- [The screen guard](docs/screen-guard.md): what it asks about, what it refuses, and how it fails.
+- [The screen guard](docs/screen-guard.md): what it warns about, what it refuses, and how it fails.
 - [Models](docs/models.md): the builder model and how to change it.

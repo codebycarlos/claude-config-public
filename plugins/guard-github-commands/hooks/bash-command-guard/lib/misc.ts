@@ -321,7 +321,7 @@ export const keystrokeGuard: Check = ctx => {
     return undefined
   }
   const found = INJECTION.exec(body)
-  return found ? { ask: `Synthetic input (${found[0].trim()}) goes to whatever app is frontmost.` } : undefined
+  return found ? { note: `Synthetic input (${found[0].trim()}) goes to whatever app is frontmost. Nothing was blocked. Check that the author is not typing, or use a script that targets one app.` } : undefined
 }
 
 const COMMENTS = /pulls\/[^/\s]+\/comments\b/

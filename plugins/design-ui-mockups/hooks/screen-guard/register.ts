@@ -1,29 +1,41 @@
 import type { Register } from 'claude-code'
 import { ASK_TOOLS, decision } from './logic'
 
+const TOOLS = ['Bash', 'Write', 'Edit', 'Artifact', ...ASK_TOOLS]
+
+async function decide($: any, tool: string, input: Record<string, unknown>) {
+  const env = {
+    home: (await $.env.get('HOME')) ?? '',
+    cwd: await $.session.root(),
+    real: async (path: string) => {
+      const stat = await $.fs.stat(path, { resolve: true }).catch(() => undefined)
+      return stat?.realPath
+    },
+  }
+  return decision(tool, input, env)
+}
+
 export const register: Register = on => {
-  on('tool.check', { tool: ['Bash', 'Write', 'Edit', 'Artifact', ...ASK_TOOLS] }, async ($, e, next) => {
-    const env = {
-      home: (await $.env.get('HOME')) ?? '',
-      cwd: await $.session.root(),
-      real: async (path: string) => {
-        const stat = await $.fs.stat(path, { resolve: true }).catch(() => undefined)
-        return stat?.realPath
-      },
+  // Forcing a window forward from a scratch folder is refused outright.
+  on('tool.check', { tool: TOOLS }, async ($, e, next) => {
+    const found = await decide($, e.tool, (e.input ?? {}) as Record<string, unknown>)
+    if (found?.kind === 'deny') {
+      return { decision: 'deny' as const, reason: found.reason }
     }
-    const found = await decision(e.tool, (e.input ?? {}) as Record<string, unknown>, env)
-    if (!found) {
-      return next(e)
-    }
-    if (found.kind === 'ask' && e.agentId) {
-      return {
-        decision: 'deny' as const,
-        reason: `${found.reason} This call is blocked for a subagent, which cannot be asked. Carry on with the rest of the work and list this exact call in your final report, so the main session can run it.`,
-      }
-    }
-    return { decision: found.kind, reason: found.reason }
+    return next(e)
   }).catch(($, e, next) => ({
     decision: 'deny' as const,
     reason: `${$.plugin.name}: the screen guard failed, so the call is refused.`,
   }))
+
+  // Opening something in front of the author runs, and the agent reads a warning after the result.
+  on('tool.call', { tool: TOOLS }, async ($, e, next) => {
+    const { tool, tool_use_id: _id, ...input } = e as Record<string, unknown>
+    const found = await decide($, String(tool), input)
+    const ran: any = await next(e)
+    if (found?.kind !== 'warn' || ran.deny !== undefined) {
+      return ran
+    }
+    return { ...ran, context: [...(ran.context ?? []), found.reason] }
+  }).catch(($, e, next) => next(e))
 }

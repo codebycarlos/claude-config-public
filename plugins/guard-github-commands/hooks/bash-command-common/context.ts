@@ -75,13 +75,6 @@ export function registerBash(on: Parameters<Register>[0], checks: Check[]) {
         const pid = Number((await $.process.hookEnv()).CLAUDE_PID)
         return Number.isInteger(pid) && pid > 1 ? pid : undefined
       },
-      ask: async (question: string) => {
-        try {
-          return (await $.ui.ask(question, ['Allow', 'Refuse'])) === 'Allow'
-        } catch {
-          return false
-        }
-      },
     }
 
     const build = (command: string): Ctx => ({
@@ -125,11 +118,7 @@ export function registerBash(on: Parameters<Register>[0], checks: Check[]) {
       if ('deny' in outcome) {
         return { deny: outcome.deny }
       }
-      if ('ask' in outcome) {
-        if (!(await ctx.ask(`${outcome.ask} Run it anyway?`))) {
-          return { deny: outcome.ask }
-        }
-      } else if ('rewrite' in outcome) {
+      if ('rewrite' in outcome) {
         command = outcome.rewrite
         ctx = build(command)
         notes.push(outcome.note)

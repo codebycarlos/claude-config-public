@@ -19,7 +19,7 @@ Only `folders` is required. Every list holds strings.
 | `terms` | case-insensitive regexes, matched as whole words | the words that belong to the domain: product names, ticket prefixes |
 | `precedence` | a whole number, 0 when absent | which domain applies when two own the start folder |
 | `neutral_starts` | paths | start folders no domain owns that stay unguarded when `deny_unowned_start` is on |
-| `deny_unowned_start` | `true` or `false` | refuses writes from a session started in a folder no domain owns. Off when absent |
+| `deny_unowned_start` | `true` or `false` | warns on writes from a session started in a folder no domain owns. Off when absent |
 
 A path that is both owned and neutral counts as neutral, which keeps the domain's terms out of it. The guard ignores other fields in the file, which lets a plugin keep its own settings there.
 
@@ -43,10 +43,10 @@ A shared declaration owns nothing and has no terms, so it never fences anything.
 { "name": "zeta", "folders": ["~/Code/zeta"], "repos": ["zeta-org/*"], "terms": ["zeta"] }
 ```
 
-With both plugins enabled, an `acme` session refuses a commit that mentions `zeta` and a `zeta` session refuses one that mentions `acme`. Neither file mentions the other.
+With both plugins enabled, an `acme` session warns on a commit that mentions `zeta` and a `zeta` session warns on one that mentions `acme`. Neither file mentions the other.
 
 ## Terms
 
 Write a term as a regex fragment. The guard wraps it so it matches only as a whole word, so `acme` does not match `acmeology`. Escape dots and use `\\b` inside JSON, as in `"caption\\.ed"` or `"\\bAC-\\d+"`.
 
-A domain's own terms are allowed in its own repos. They are refused in a neutral folder or repo, and another domain's terms are refused in every repo that domain does not own.
+A domain's own terms are allowed in its own repos. They carry a warning in a neutral folder or repo, and another domain's terms carry one in every repo that domain does not own.

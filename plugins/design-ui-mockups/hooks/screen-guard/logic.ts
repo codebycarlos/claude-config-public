@@ -20,12 +20,12 @@ export const ASK_TOOLS = [
   'mcp__claude-in-chrome__tabs_create_mcp',
   'mcp__open-diffs-in-zed__open-zed-diff',
 ]
-export const ASK = "This puts something on the author's screen."
+export const WARNING = "Screen guard: this call opens something in front of the author's work. Nothing was blocked. Unless the author asked to see it, show a file path or a screenshot in your report instead."
 export const REFUSED =
   "Refused: this brings a window in front of the author's apps. Draw it through the " +
   "project's test runner or render offscreen."
 
-export type Decision = { kind: 'ask' | 'deny'; reason: string } | undefined
+export type Decision = { kind: 'warn' | 'deny'; reason: string } | undefined
 
 export type Env = {
   home: string
@@ -203,7 +203,7 @@ export function bashDecision(command: string): Decision {
     return { kind: 'deny', reason: REFUSED }
   }
   if (simpleCommands(command).some(segmentShows) || SHOWS.test(command)) {
-    return { kind: 'ask', reason: ASK }
+    return { kind: 'warn', reason: WARNING }
   }
   return undefined
 }
@@ -265,10 +265,10 @@ export async function decision(tool: string, input: Record<string, unknown>, env
     return fileDecision(input, env)
   }
   if (ASK_TOOLS.includes(tool)) {
-    return { kind: 'ask', reason: ASK }
+    return { kind: 'warn', reason: WARNING }
   }
   if (tool === 'Artifact' && input.action === 'open') {
-    return { kind: 'ask', reason: ASK }
+    return { kind: 'warn', reason: WARNING }
   }
   return undefined
 }

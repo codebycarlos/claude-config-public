@@ -25,9 +25,8 @@ export type Ctx = {
   identityPath: () => string
   transcriptPath: () => Promise<string>
   callerPid: () => Promise<number | undefined>
-  ask: (question: string) => Promise<boolean>
 }
 
-export type Outcome = { deny: string } | { ask: string } | { note: string } | { rewrite: string; note: string } | undefined
+export type Outcome = { deny: string } | { note: string } | { rewrite: string; note: string } | undefined
 
 export type Check = (ctx: Ctx) => Promise<Outcome> | Outcome

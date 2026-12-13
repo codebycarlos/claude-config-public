@@ -38,258 +38,207 @@ function machine(on: any, vars: Record<string, string> = {}, failCwd = false, do
 
 const OUT = `${ROOT}/other/a.txt`
 
-function check($: any, tool: string, input: Record<string, unknown>) {
-  return $.tool.check({ tool, input })
+/** The call as the model makes it; the agent id is set when a subagent makes it. */
+function run($: any, tool: string, input: Record<string, unknown>, agentId?: string) {
+  return $.tool.call({ tool, ...input, ...(agentId ? { agentId } : {}) })
 }
 
-/** The same question as a subagent's loop raises it: with the loop's id. */
-function agentCheck($: any, tool: string, input: Record<string, unknown>) {
-  return $.tool.check({ tool, input, agentId: 'a1' })
-}
+const warnings = (out: any): string[] => (out.context ?? []).filter((c: string) => c.startsWith('Domain guard:'))
+const warned = (out: any): boolean => warnings(out).length > 0
 
-test('a write outside the domain is put to a person', async ($, on) => {
+test('a write outside the domain runs and the agent reads a warning', async ($, on) => {
   machine(on)
-  const out = await check($, 'Write', { file_path: OUT, content: 'hello' })
-  expect(out.decision).toBe('ask')
-  expect(out.reason).toContain('outside the acme-data domain')
-  expect(out.reason).toContain(OUT)
-})
-
-test('the reason says one call is refused, not the task', async ($, on) => {
-  machine(on)
-  const out = await check($, 'Write', { file_path: OUT, content: 'hello' })
-  expect(out.reason).toContain('one call, not the task')
-  expect(out.reason).toContain('final report')
-  expect(out.reason).not.toContain('specified domains')
-})
-
-test('a call the model makes is left to the permission check, which asks', async ($, on) => {
-  // The harness plays the engine, so its calls carry the engine as their origin. The refusal of a
-  // call another plugin issues (origin is that plugin) cannot be raised here.
-  machine(on)
-  const out = await $.tool.call({ tool: 'Write', file_path: OUT, content: 'hello' })
+  const out = await run($, 'Write', { file_path: OUT, content: 'hello' })
   expect(out.deny).toBeUndefined()
+  expect(out.result).toEqual({})
+  expect(warnings(out)[0]).toContain('outside the acme-data domain')
+  expect(warnings(out)[0]).toContain(OUT)
 })
 
-test('a write inside the domain and one into scratch pass', async ($, on) => {
+test('the warning says nothing was blocked and what to do', async ($, on) => {
   machine(on)
-  const inside = await check($, 'Write', { file_path: `${ROOT}/acme/a.txt`, content: 'x' })
-  const scratch = await check($, 'Bash', { command: `touch ${ROOT}/scratch/a` })
-  expect(inside.decision).toBe('allow')
-  expect(scratch.decision).toBe('allow')
+  const out = await run($, 'Write', { file_path: OUT, content: 'hello' })
+  expect(warnings(out)[0]).toContain('Nothing was blocked')
+  expect(warnings(out)[0]).toContain('undo it and keep the work inside the domain')
+  expect(warnings(out)[0]).not.toContain('specified domains')
 })
 
-test('a shell write outside the domain is put to a person', async ($, on) => {
+test('a write inside the domain and one into scratch carry no warning', async ($, on) => {
   machine(on)
-  const out = await check($, 'Bash', { command: `echo hi > ${OUT}` })
-  expect(out.decision).toBe('ask')
+  const inside = await run($, 'Write', { file_path: `${ROOT}/acme/a.txt`, content: 'x' })
+  const scratch = await run($, 'Bash', { command: `touch ${ROOT}/scratch/a` })
+  expect(warned(inside)).toBe(false)
+  expect(warned(scratch)).toBe(false)
 })
 
-test('a write to a foreign connector is put to a person, a read passes', async ($, on) => {
+test('a shell write outside the domain runs with a warning', async ($, on) => {
   machine(on)
-  const write = await check($, 'mcp__mail__send_message', { body: 'x' })
-  const read = await check($, 'mcp__mail__search_threads', { q: 'x' })
-  expect(write.decision).toBe('ask')
-  expect(read.decision).toBe('allow')
+  const out = await run($, 'Bash', { command: `echo hi > ${OUT}` })
+  expect(out.deny).toBeUndefined()
+  expect(warned(out)).toBe(true)
 })
 
-test('the override variable lets everything through', async ($, on) => {
+test('a write to a foreign connector warns, a read does not', async ($, on) => {
+  machine(on)
+  const write = await run($, 'mcp__mail__send_message', { body: 'x' })
+  const read = await run($, 'mcp__mail__search_threads', { q: 'x' })
+  expect(warned(write)).toBe(true)
+  expect(warned(read)).toBe(false)
+})
+
+test('the override variable lets everything through without a warning', async ($, on) => {
   machine(on, { CLAUDE_DOMAIN_OVERRIDE: '1' })
-  const out = await check($, 'Write', { file_path: OUT, content: 'hello' })
-  expect(out.decision).toBe('allow')
+  const out = await run($, 'Write', { file_path: OUT, content: 'hello' })
+  expect(warned(out)).toBe(false)
 })
 
-test('a guard that fails denies the call', async ($, on) => {
-  // No session folder: the verdict throws, and the catch refuses.
+test('a guard that fails refuses the call and says how to carry on', async ($, on) => {
+  // No session folder: the verdict throws, and the catch refuses this one call.
   machine(on, {}, true)
-  const out = await check($, 'Write', { file_path: `${ROOT}/acme/a.txt`, content: 'x' })
-  expect(out.decision).toBe('deny')
-  expect(out.reason).toContain('one call, not the task')
+  const out = await run($, 'Write', { file_path: `${ROOT}/acme/a.txt`, content: 'x' })
+  expect(out.deny).toContain('Only this one call is blocked')
+  expect(out.deny).toContain('final report')
 })
 
-test('a missing domain.json puts a write to a person instead of letting it through', async ($, on) => {
+test('a missing domain.json lets a write run with a warning that says why', async ($, on) => {
   machine(on, {}, false, null)
-  const out = await check($, 'Write', { file_path: `${ROOT}/acme/a.txt`, content: 'hello' })
-  expect(out.decision).toBe('ask')
-  expect(out.reason).toContain('could not read the domain declarations')
-  expect(out.reason).toContain('one call, not the task')
+  const out = await run($, 'Write', { file_path: `${ROOT}/acme/a.txt`, content: 'hello' })
+  expect(out.deny).toBeUndefined()
+  expect(warnings(out)[0]).toContain('cannot be read')
+  expect(warnings(out)[0]).toContain('Nothing was blocked')
 })
 
-test('a domain.json that does not parse puts a write to a person', async ($, on) => {
+test('a domain.json that does not parse lets a write run with a warning', async ($, on) => {
   machine(on, {}, false, '{ not json')
-  const out = await check($, 'Write', { file_path: `${ROOT}/acme/a.txt`, content: 'hello' })
-  expect(out.decision).toBe('ask')
+  const out = await run($, 'Write', { file_path: `${ROOT}/acme/a.txt`, content: 'hello' })
+  expect(warned(out)).toBe(true)
 })
 
-test('a domain.json that owns no folder puts a write to a person', async ($, on) => {
+test('a domain.json that owns no folder lets a write run with a warning', async ($, on) => {
   machine(on, {}, false, JSON.stringify({ folders: [] }))
-  const out = await check($, 'Write', { file_path: `${ROOT}/acme/a.txt`, content: 'hello' })
-  expect(out.decision).toBe('ask')
+  const out = await run($, 'Write', { file_path: `${ROOT}/acme/a.txt`, content: 'hello' })
+  expect(warned(out)).toBe(true)
 })
 
 const STRICT = withRoot(JSON.stringify({ ...SPEC, deny_unowned_start: true, neutral_starts: [`@ROOT@/setup`] }))
 
-test('with deny_unowned_start a write from a session started in no domain is put to a person', async ($, on) => {
+test('with deny_unowned_start a write from a session started in no domain warns', async ($, on) => {
   machine(on, { CLAUDE_PROJECT_DIR: `${ROOT}/other` }, false, STRICT)
-  const out = await check($, 'Write', { file_path: OUT, content: 'hello' })
-  expect(out.decision).toBe('ask')
+  const out = await run($, 'Write', { file_path: OUT, content: 'hello' })
+  expect(warned(out)).toBe(true)
 })
 
-test('with deny_unowned_start a neutral start folder and a scratch write still run', async ($, on) => {
+test('with deny_unowned_start a neutral start folder and a scratch write carry no warning', async ($, on) => {
   machine(on, { CLAUDE_PROJECT_DIR: `${ROOT}/setup` }, false, STRICT)
-  const neutral = await check($, 'Write', { file_path: `${ROOT}/setup/a.txt`, content: 'hello' })
-  expect(neutral.decision).toBe('allow')
-  const scratch = await check($, 'Write', { file_path: `${ROOT}/scratch/a.txt`, content: 'hello' })
-  expect(scratch.decision).toBe('allow')
+  const neutral = await run($, 'Write', { file_path: `${ROOT}/setup/a.txt`, content: 'hello' })
+  const scratch = await run($, 'Write', { file_path: `${ROOT}/scratch/a.txt`, content: 'hello' })
+  expect(warned(neutral)).toBe(false)
+  expect(warned(scratch)).toBe(false)
 })
 
 test('without deny_unowned_start a session started in no domain is not guarded', async ($, on) => {
   machine(on, { CLAUDE_PROJECT_DIR: `${ROOT}/other` })
-  const out = await check($, 'Write', { file_path: OUT, content: 'hello' })
-  expect(out.decision).toBe('allow')
+  const out = await run($, 'Write', { file_path: OUT, content: 'hello' })
+  expect(warned(out)).toBe(false)
 })
 
 const ZETA = withRoot(JSON.stringify({ name: 'zeta', folders: ['@ROOT@/zeta'], repos: ['zeta-org/*'], terms: ['\\bzeta\\b'] }))
 
-test('a commit carrying a term another installed plugin declares is put to a person', async ($, on) => {
+test('a commit carrying a term another installed plugin declares warns', async ($, on) => {
   machine(on, {}, false, DOMAIN, ZETA)
-  const out = await check($, 'Bash', { command: 'git commit -m "zeta rollout"' })
-  expect(out.decision).toBe('ask')
+  const out = await run($, 'Bash', { command: 'git commit -m "zeta rollout"' })
+  expect(warned(out)).toBe(true)
 })
 
-test('the same commit goes through when no other plugin declares that term', async ($, on) => {
+test('the same commit carries no warning when no other plugin declares that term', async ($, on) => {
   machine(on)
-  const out = await check($, 'Bash', { command: 'git commit -m "zeta rollout"' })
-  expect(out.decision).toBe('allow')
+  const out = await run($, 'Bash', { command: 'git commit -m "zeta rollout"' })
+  expect(warned(out)).toBe(false)
 })
 
 test('a declaration of a plugin that is not enabled is not read', async ($, on) => {
   machine(on, {}, false, DOMAIN, ZETA, { 'acme-data@m': true })
-  const out = await check($, 'Bash', { command: 'git commit -m "zeta rollout"' })
-  expect(out.decision).toBe('allow')
+  const out = await run($, 'Bash', { command: 'git commit -m "zeta rollout"' })
+  expect(warned(out)).toBe(false)
 })
 
-test('a declaration that cannot be parsed puts the call to a person', async ($, on) => {
+test('a declaration that cannot be parsed warns on a write', async ($, on) => {
   machine(on, {}, false, DOMAIN, '{ not json')
-  const out = await check($, 'Write', { file_path: `${ROOT}/acme/a.txt`, content: 'hello' })
-  expect(out.decision).toBe('ask')
+  const out = await run($, 'Write', { file_path: `${ROOT}/acme/a.txt`, content: 'hello' })
+  expect(warned(out)).toBe(true)
 })
 
-// A subagent's call is never asked about: an asked call waits for a person with no time limit.
+// A subagent reads the same warning as the main session: nothing is asked, so nothing can wait.
 
-test("a subagent's write outside the domain is refused at once, never asked", async ($, on) => {
+test("a subagent's write outside the domain runs and carries the warning", async ($, on) => {
   machine(on)
-  const out = await agentCheck($, 'Write', { file_path: OUT, content: 'hello' })
-  expect(out.decision).toBe('deny')
-  expect(out.reason).toContain('writes outside the acme-data domain')
-  expect(out.reason).toContain(OUT)
+  const out = await run($, 'Write', { file_path: OUT, content: 'hello' }, 'a1')
+  expect(out.deny).toBeUndefined()
+  expect(out.isError).toBeUndefined()
+  expect(warnings(out)[0]).toContain('outside the acme-data domain')
+  expect(warnings(out)[0]).toContain(OUT)
 })
 
-test("a subagent's refusal says one call is blocked, who can run it, and to report it", async ($, on) => {
+test("a subagent's write inside the domain, into scratch, and a read carry no warning", async ($, on) => {
   machine(on)
-  const out = await agentCheck($, 'Bash', { command: `echo hi > ${OUT}` })
-  expect(out.decision).toBe('deny')
-  expect(out.reason).toContain('Only this one call is blocked')
-  expect(out.reason).toContain('The main session can run it or approve it')
-  expect(out.reason).toContain('Carry on with your other work')
-  expect(out.reason).toContain('list this exact call')
-  expect(out.reason).toContain('final report')
-  expect(out.reason).not.toContain('A person has to approve it')
+  const inside = await run($, 'Write', { file_path: `${ROOT}/acme/a.txt`, content: 'x' }, 'a1')
+  const scratch = await run($, 'Bash', { command: `touch ${ROOT}/scratch/a` }, 'a1')
+  const read = await run($, 'Bash', { command: `cd ${ROOT}/other && find . -type f | head -5; cat a.txt 2>/dev/null` }, 'a1')
+  expect(warned(inside)).toBe(false)
+  expect(warned(scratch)).toBe(false)
+  expect(warned(read)).toBe(false)
 })
 
-test("a subagent's refused call does not run", async ($, on) => {
+test("a subagent's write to a foreign connector warns", async ($, on) => {
   machine(on)
-  const out = await $.tool.call({ tool: 'Write', file_path: OUT, content: 'hello', agentId: 'a1' })
-  expect(out.isError).toBe(true)
-  expect(out.text).toContain('Only this one call is blocked')
+  const out = await run($, 'mcp__mail__send_message', { body: 'x' }, 'a1')
+  expect(warned(out)).toBe(true)
 })
 
-test("a subagent's write inside the domain, into scratch, and a read all pass", async ($, on) => {
-  machine(on)
-  const inside = await agentCheck($, 'Write', { file_path: `${ROOT}/acme/a.txt`, content: 'x' })
-  const scratch = await agentCheck($, 'Bash', { command: `touch ${ROOT}/scratch/a` })
-  const read = await agentCheck($, 'Bash', { command: `cd ${ROOT}/other && find . -type f | head -5; cat a.txt 2>/dev/null` })
-  expect(inside.decision).toBe('allow')
-  expect(scratch.decision).toBe('allow')
-  expect(read.decision).toBe('allow')
-})
-
-test("a subagent's write to a foreign connector is refused at once", async ($, on) => {
-  machine(on)
-  const out = await agentCheck($, 'mcp__mail__send_message', { body: 'x' })
-  expect(out.decision).toBe('deny')
-  expect(out.reason).toContain('Only this one call is blocked')
-})
-
-test("a subagent's commit carrying another domain's term is refused at once", async ($, on) => {
-  machine(on, {}, false, DOMAIN, ZETA)
-  const out = await agentCheck($, 'Bash', { command: 'git commit -m "zeta rollout"' })
-  expect(out.decision).toBe('deny')
-})
-
-test('the override variable lets a subagent through too', async ($, on) => {
+test('the override variable lets a subagent through without a warning', async ($, on) => {
   machine(on, { CLAUDE_DOMAIN_OVERRIDE: '1' })
-  const out = await agentCheck($, 'Write', { file_path: OUT, content: 'hello' })
-  expect(out.decision).toBe('allow')
+  const out = await run($, 'Write', { file_path: OUT, content: 'hello' }, 'a1')
+  expect(warned(out)).toBe(false)
 })
 
-// What fails closed follows the same rule: the main session is asked, a subagent is refused.
-
-test('with a declaration that cannot be read a subagent is refused at once, with the reason', async ($, on) => {
-  machine(on, {}, false, '{ not json')
-  const out = await agentCheck($, 'Write', { file_path: `${ROOT}/acme/a.txt`, content: 'hello' })
-  expect(out.decision).toBe('deny')
-  expect(out.reason).toContain('The domain declarations cannot be read')
-  expect(out.reason).toContain('Only this one call is blocked')
-})
-
-test('with no declared domain a subagent is refused at once', async ($, on) => {
-  machine(on, {}, false, null)
-  const out = await agentCheck($, 'Bash', { command: `echo hi > ${ROOT}/acme/a.txt` })
-  expect(out.decision).toBe('deny')
-})
-
-const RIVAL = withRoot(JSON.stringify({ name: 'rival', folders: ['@ROOT@/acme'] }))
-
-test('when two domains own the start folder at one precedence the main session is asked', async ($, on) => {
+test('when two domains own the start folder at one precedence a write warns', async ($, on) => {
+  const RIVAL = withRoot(JSON.stringify({ name: 'rival', folders: ['@ROOT@/acme'] }))
   machine(on, {}, false, DOMAIN, RIVAL)
-  const out = await check($, 'Write', { file_path: `${ROOT}/acme/a.txt`, content: 'hello' })
-  expect(out.decision).toBe('ask')
-  expect(out.reason).toContain('could not read the domain declarations')
+  const out = await run($, 'Write', { file_path: `${ROOT}/acme/a.txt`, content: 'hello' })
+  expect(warnings(out)[0]).toContain('cannot be read')
 })
 
-test('when two domains own the start folder at one precedence a subagent is refused at once', async ($, on) => {
-  machine(on, {}, false, DOMAIN, RIVAL)
-  const out = await agentCheck($, 'Write', { file_path: `${ROOT}/acme/a.txt`, content: 'hello' })
-  expect(out.decision).toBe('deny')
-  expect(out.reason).toContain('Only this one call is blocked')
-})
-
-test('a guard that fails denies a subagent as it denies the main session', async ($, on) => {
+test('a guard that fails refuses a subagent call the same way', async ($, on) => {
   machine(on, {}, true)
-  const out = await agentCheck($, 'Write', { file_path: `${ROOT}/acme/a.txt`, content: 'x' })
-  expect(out.decision).toBe('deny')
+  const out = await run($, 'Write', { file_path: `${ROOT}/acme/a.txt`, content: 'x' }, 'a1')
+  expect(out.deny).toContain('Only this one call is blocked')
 })
 
-// A call that writes nothing cannot cross any fence, so it passes even with no usable declaration.
+// A call that writes nothing cannot cross any fence, so it carries no warning even with no usable declaration.
 
-test('with a declaration that cannot be read a command that only reads still passes', async ($, on) => {
+test('with a declaration that cannot be read a command that only reads carries no warning', async ($, on) => {
   machine(on, {}, false, '{ not json')
   const command = `cd ${ROOT}/other && find . -type f | head -50; grep -rn acme . | cut -c1-170; cat a.json 2>/dev/null`
-  const main = await check($, 'Bash', { command })
-  const agent = await agentCheck($, 'Bash', { command })
-  const connector = await agentCheck($, 'mcp__mail__search_threads', { q: 'x' })
-  expect(main.decision).toBe('allow')
-  expect(agent.decision).toBe('allow')
-  expect(connector.decision).toBe('allow')
+  const main = await run($, 'Bash', { command })
+  const agent = await run($, 'Bash', { command }, 'a1')
+  const connector = await run($, 'mcp__mail__search_threads', { q: 'x' }, 'a1')
+  expect(warned(main)).toBe(false)
+  expect(warned(agent)).toBe(false)
+  expect(warned(connector)).toBe(false)
 })
 
-test('with a declaration that cannot be read a command that writes is still held back', async ($, on) => {
+test('with a declaration that cannot be read a command that writes carries a warning', async ($, on) => {
   machine(on, {}, false, '{ not json')
-  const main = await check($, 'Bash', { command: `echo hi > ${ROOT}/acme/a.txt` })
-  const commit = await check($, 'Bash', { command: 'git commit -m "anything"' })
-  const connector = await check($, 'mcp__mail__send_message', { body: 'x' })
-  expect(main.decision).toBe('ask')
-  expect(commit.decision).toBe('ask')
-  expect(connector.decision).toBe('ask')
+  const main = await run($, 'Bash', { command: `echo hi > ${ROOT}/acme/a.txt` })
+  const commit = await run($, 'Bash', { command: 'git commit -m "anything"' })
+  const connector = await run($, 'mcp__mail__send_message', { body: 'x' })
+  expect(warned(main)).toBe(true)
+  expect(warned(commit)).toBe(true)
+  expect(warned(connector)).toBe(true)
+})
+
+test('nothing is asked or denied: the permission check is never involved', async ($, on) => {
+  machine(on)
+  const check = await $.tool.check({ tool: 'Write', input: { file_path: OUT, content: 'hello' }, agentId: 'a1' })
+  expect(check.decision).toBe('allow')
 })

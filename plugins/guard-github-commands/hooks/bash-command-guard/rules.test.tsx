@@ -120,21 +120,14 @@ for (const [name, command, extra, want] of TEST_RUN) {
 }
 
 
-test('keystroke input is refused when the author declines', async ($, on) => {
-  const { bash, asked, ran } = arrange($, on, { answer: 'Refuse' })
-  const result = await bash('osascript -e \'tell application "System Events" to keystroke "w"\'')
-  expect(result.deny).toMatch(/Synthetic input \(keystroke\) goes to whatever app is frontmost\./)
-  expect(asked).toHaveLength(1)
-  expect(ran).toEqual([])
-})
-
-test('keystroke input runs when the author allows it', async ($, on) => {
-  const { bash, ran } = arrange($, on, { answer: 'Allow' })
+test('keystroke input carries a warning and still runs', async ($, on) => {
+  const { bash, ran } = arrange($, on)
   const command = 'osascript -e \'tell application "System Events" to key code 13\''
-  expect(verdict(await bash(command))).toBe('allow')
+  const result = await bash(command)
+  expect(result.deny).toBeUndefined()
+  expect(result.context?.join('\n')).toMatch(/Synthetic input \(key code\) goes to whatever app is frontmost\. Nothing was blocked/)
   expect(ran).toEqual([command])
 })
-
 
 test('a review fetch filtered to one author carries a warning and still runs', async ($, on) => {
   const { bash, ran } = arrange($, on)

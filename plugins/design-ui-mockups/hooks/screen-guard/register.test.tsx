@@ -11,6 +11,7 @@ async function setup($: any, on: any, fail = false) {
     return { value: '/Users/x/Code/app' }
   })
   on('tool.check', () => ({ decision: 'allow' }))
+  on('tool.call', () => ({ result: {} }))
   on('session.start', (_: any, e: any) => ({ cwd: e.cwd }))
   on('env.get', (_: any, e: any) => ({ value: e.name === 'HOME' ? HOME : undefined }))
   on('fs.stat', (_: any, e: any) => {
@@ -26,20 +27,20 @@ const check = ($: any, tool: string, input: Record<string, unknown>) => $.tool.c
 
 const FWD = 'let w = NSWindow(); w.makeKeyAndOrderFront(nil)'
 
-const CASES: Array<[string, string, Record<string, unknown>, 'ask' | 'deny' | 'allow']> = [
+const CASES: Array<[string, string, Record<string, unknown>, 'warn' | 'deny' | 'allow']> = [
   ['plain ls', 'Bash', { command: 'ls -la' }, 'allow'],
-  ['zed', 'Bash', { command: 'zed .' }, 'ask'],
-  ['editor after &&', 'Bash', { command: 'cd x && code .' }, 'ask'],
-  ['open a url', 'Bash', { command: 'open https://example.com' }, 'ask'],
-  ['open a path with a full binary path', 'Bash', { command: '/usr/bin/open f.png' }, 'ask'],
+  ['zed', 'Bash', { command: 'zed .' }, 'warn'],
+  ['editor after &&', 'Bash', { command: 'cd x && code .' }, 'warn'],
+  ['open a url', 'Bash', { command: 'open https://example.com' }, 'warn'],
+  ['open a path with a full binary path', 'Bash', { command: '/usr/bin/open f.png' }, 'warn'],
   ['open a background app', 'Bash', { command: 'open -g -a Foo.app' }, 'allow'],
-  ['open an app in front', 'Bash', { command: 'open -a Foo' }, 'ask'],
+  ['open an app in front', 'Bash', { command: 'open -a Foo' }, 'warn'],
   ['open named in a quoted string', 'Bash', { command: "echo 'open x'" }, 'allow'],
   ['open named after a comment mark', 'Bash', { command: 'echo hi # open x' }, 'allow'],
-  ['an editor after a hash inside a word', 'Bash', { command: 'echo a#b; zed f' }, 'ask'],
-  ['a headed browser', 'Bash', { command: 'npx playwright test --headed' }, 'ask'],
-  ['a unterminated quote falls back to splitting', 'Bash', { command: 'echo "x; zed f' }, 'ask'],
-  ['a SCREEN_OK variable does not skip the ask', 'Bash', { command: 'SCREEN_OK=1 open https://example.com' }, 'ask'],
+  ['an editor after a hash inside a word', 'Bash', { command: 'echo a#b; zed f' }, 'warn'],
+  ['a headed browser', 'Bash', { command: 'npx playwright test --headed' }, 'warn'],
+  ['a unterminated quote falls back to splitting', 'Bash', { command: 'echo "x; zed f' }, 'warn'],
+  ['a SCREEN_OK variable does not skip the ask', 'Bash', { command: 'SCREEN_OK=1 open https://example.com' }, 'warn'],
   ['a SCREEN_OK variable does not skip the refusal', 'Bash', { command: `SCREEN_OK=1 cat > /tmp/a.swift <<'EOF'\n${FWD}\nEOF\nswiftc /tmp/a.swift` }, 'deny'],
   ['window code in a heredoc in /tmp', 'Bash', { command: `cat > /tmp/a.swift <<'EOF'\n${FWD}\nEOF\nswiftc /tmp/a.swift` }, 'deny'],
   ['window code written inside a Code checkout', 'Bash', { command: `cat > ~/Code/app/a.swift <<'EOF'\n${FWD}\nEOF` }, 'allow'],
@@ -51,18 +52,21 @@ const CASES: Array<[string, string, Record<string, unknown>, 'ask' | 'deny' | 'a
   ['window code in an Edit', 'Edit', { file_path: '/private/tmp/a.m', new_string: 'NSApp.activate(ignoringOtherApps: true)' }, 'deny'],
   ['a markdown file naming the call', 'Write', { file_path: '/tmp/a.md', content: FWD }, 'allow'],
   ['a code file with no window call', 'Write', { file_path: '/tmp/a.ts', content: 'export {}' }, 'allow'],
-  ['an artifact open', 'Artifact', { action: 'open', url: 'u' }, 'ask'],
+  ['an artifact open', 'Artifact', { action: 'open', url: 'u' }, 'warn'],
   ['an artifact publish', 'Artifact', { action: 'publish', file_path: 'a.html' }, 'allow'],
-  ['a browser navigate', 'mcp__claude-in-chrome__navigate', { url: 'https://x' }, 'ask'],
-  ['a browser tab', 'mcp__claude-in-chrome__tabs_create_mcp', {}, 'ask'],
-  ['the Zed diff tool', 'mcp__open-diffs-in-zed__open-zed-diff', { from: 'main' }, 'ask'],
+  ['a browser navigate', 'mcp__claude-in-chrome__navigate', { url: 'https://x' }, 'warn'],
+  ['a browser tab', 'mcp__claude-in-chrome__tabs_create_mcp', {}, 'warn'],
+  ['the Zed diff tool', 'mcp__open-diffs-in-zed__open-zed-diff', { from: 'main' }, 'warn'],
 ]
 
 for (const [name, tool, input, want] of CASES) {
   test(`screen guard: ${name} is ${want}`, async ($, on) => {
     await setup($, on)
-    const answer: any = await check($, tool, input)
-    expect(answer.decision).toBe(want)
+    const check: any = await $.tool.check({ tool, input })
+    const ran: any = await $.tool.call({ tool, ...input })
+    const warned = (ran.context ?? []).some((c: string) => c.startsWith('Screen guard:'))
+    expect(check.decision).toBe(want === 'deny' ? 'deny' : 'allow')
+    expect(warned).toBe(want === 'warn')
   })
 }
 
@@ -112,9 +116,10 @@ test('realpath: ~, dot-dot and a relative path', async () => {
   expect(await realpath('/Users/x/Code/app/../../z', env)).toBe('/Users/x/z')
 })
 
-test('screen guard: a subagent call that would ask is refused at once', async ($, on) => {
+test('screen guard: a subagent call that opens a window runs with the same warning', async ($, on) => {
   await setup($, on)
-  const result = await $.tool.check({ tool: 'Bash', input: { command: 'zed .' }, agentId: 'sub-1' })
-  expect(result.decision).toBe('deny')
-  expect(result.reason).toContain('list this exact call in your final report')
+  const ran: any = await $.tool.call({ tool: 'Bash', command: 'zed .', agentId: 'sub-1' })
+  expect(ran.deny).toBeUndefined()
+  expect(ran.context[0]).toContain('Nothing was blocked')
+  expect(ran.context[0]).toContain('show a file path or a screenshot')
 })

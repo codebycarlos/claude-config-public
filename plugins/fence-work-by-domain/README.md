@@ -22,16 +22,18 @@ A declaration with `"shared": true` lists only neutral entries and adds them to 
 
 ## What it does
 
+A call that crosses the fence still runs. The agent that made it reads a warning after the result, naming the call and what to do about it. No prompt appears, so nothing waits on you.
+
 | Session started in | A write to | Result |
 |---|---|---|
-| `~/Code/acme` | a file or repo `acme` owns | allowed |
-| `~/Code/acme` | a file or repo `zeta` owns | the main session asks you first; a subagent is refused at once |
+| `~/Code/acme` | a file or repo `acme` owns | no warning |
+| `~/Code/acme` | a file or repo `zeta` owns | runs, with a warning |
 | `~/Code/acme` | a commit, pull request, branch or tag carrying a `zeta` term, aimed at a repo `zeta` does not own | the same |
 | `~/Code/zeta` | the same, with the roles swapped | the same |
 
-When a declaration cannot be read, or no plugin declares a domain, the guard holds back every call that writes, by the same rule: the main session asks, a subagent is refused. A call that only reads still runs.
+When a declaration cannot be read, or no plugin declares a domain, every call that writes carries a warning saying the guard could not check it. A call that only reads carries none.
 
-Only the main session asks, in the engine's own permission dialog. A subagent's call is never put to you, because the engine holds an asked call until someone answers, with no time limit, and a background agent would sit blocked on a dialog you may not see. The subagent reads a refusal at once. It names the rule, says only that one call is blocked, and tells the agent to carry on and list the call in its final report, so the main session can run it.
+The warning reaches a subagent in the same way. Because nothing is asked, no call can sit waiting on a dialog you may not see.
 
 ## Guides
 

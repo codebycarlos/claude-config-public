@@ -1,17 +1,19 @@
 # The screen guard
 
-Something that opens a window in front of your work interrupts you. The guard asks first, and
-refuses when code would force a window forward from a scratch folder.
+Something that opens a window in front of your work interrupts you. The guard lets the call run and
+tells the agent what it did, and refuses when code would force a window forward from a scratch folder.
 
-## Asks
+## Warns
 
-The guard stops and asks you before:
+The agent reads a warning after the result of:
 
 - opening an editor (`zed`, `code`, `cursor`), or `open` on a file or folder. `open -a` or `open -b` with `-g` (open in the background) passes
 - a script that opens a browser, runs headed, uses `xdg-open` or activates an app through `osascript`
 - the browser tools that navigate or open a tab
 - the diff-opening tool
 - an artifact action that opens a page
+
+The warning says nothing was blocked and tells the agent to show a file path or a screenshot in its report unless you asked to see the window. No prompt appears, so nothing waits on you, and a subagent reads the same warning.
 
 ## Refuses
 
@@ -24,8 +26,7 @@ The refusal says to draw the result through the project's test runner or render 
 
 ## When the guard fails
 
-The guard refuses by default. If the check itself crashes, the call is refused with a message
-naming the guard.
+If the refusal check itself crashes, the call is refused with a message naming the guard. If the warning check crashes, the call runs without a warning.
 
 ## Where it lives
 
