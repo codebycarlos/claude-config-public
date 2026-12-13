@@ -1,6 +1,6 @@
 # claude-config-public
 
-Claude Code plugins for writing like a colleague, following git and ticket conventions, and keeping a setup healthy. Each plugin works on its own.
+Claude Code plugins for writing like a colleague, following git and ticket conventions, and keeping a setup healthy.
 
 ## Plugins
 
@@ -16,17 +16,3 @@ Claude Code plugins for writing like a colleague, following git and ticket conve
 | [`open-diffs-in-zed`](plugins/open-diffs-in-zed/README.md) | Opens a diff or a file in Zed |
 | [`hide-routine-tool-rows`](plugins/hide-routine-tool-rows/README.md) | Hides routine tool rows in the transcript |
 | [`wrap-typescript-language-server`](plugins/wrap-typescript-language-server/README.md) | Caps the Node heap of the TypeScript language server |
-
-Each plugin's README is short and links to a `docs/` folder with the details.
-
-## Deploy
-
-```sh
-python3 plugins/maintain-agent-config/scripts/deploy-config.py
-```
-
-Restart Claude Code afterwards. The script installs each plugin and runs the health check.
-
-## Licence
-
-MIT. See `LICENSE`. Material from other authors is listed in `THIRD-PARTY-NOTICES.md`.
