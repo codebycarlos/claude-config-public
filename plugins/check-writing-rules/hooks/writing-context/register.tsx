@@ -5,7 +5,6 @@ const ROOT_TOKEN = '${CLAUDE_PLUGIN_ROOT}'
 
 /**
  * Puts WRITING.md in the system prompt, so it survives clear, compact and resume.
- * Replaces hooks/writing-context.py, which can be deleted after the next restart.
  */
 export const register: Register = on => {
   let guide: Promise<string> | undefined

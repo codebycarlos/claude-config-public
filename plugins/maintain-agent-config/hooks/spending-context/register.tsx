@@ -4,7 +4,6 @@ const ID = 'maintain-agent-config:spending-guide'
 
 /**
  * Puts SPENDING.md in the system prompt, so it survives clear, compact and resume.
- * Replaces hooks/spending-context.py, which can be deleted after the next restart.
  */
 export const register: Register = on => {
   let guide: Promise<string> | undefined

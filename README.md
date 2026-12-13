@@ -23,17 +23,19 @@ folder, so you can copy one on its own.
 
 | Plugin | Gives you |
 |---|---|
-| `check-writing-rules` | The writing rules, reply length and phrasing checks, `document-style`, `draft-in-my-voice`, `learn-from-misses`, and the `writing-critic` and `fact-checker` agents |
-| `guard-github-commands` | Guards for commits, branches, pushes, merges and pull request text |
-| `maintain-agent-config` | `change-claude-setup`, `check-claude-setup`, the deploy and doctor scripts, the memory guard |
-| `design-ui-mockups` | `design-canvas-mockup`, `match-figma-motion`, a guard against unverified UI claims |
-| `fix-chrome-extension-connection` | Diagnoses and fixes Claude in Chrome connection failures |
-| `plugin-overrides` | Your own instructions for a skill or agent in another plugin, without forking it |
-| `rules-matcher` | Matches work against a pack of rule files and reports the files not read since they changed, so others can write skills on their own rules |
-| `domain-guard` | Keeps a session's writes inside the domain it started in, and its repos free of the other domains' words, from the domains plugins declare |
-| `open-diffs-in-zed` | `open-in-zed` and the `open-zed-diff` tool |
-| `quiet-transcript-display` | a quiet transcript display |
-| `wrap-typescript-language-server` | a TypeScript language server wrapper that caps the Node heap |
+| [`check-writing-rules`](plugins/check-writing-rules/README.md) | The writing guide, the `slopcheck` tool and outgoing-copy guard, reply length checks, `document-style`, `learn-from-misses`, and the `writing-critic` and `fact-checker` agents |
+| [`guard-github-commands`](plugins/guard-github-commands/README.md) | Guards for commits, branches, pushes, merges and pull request text |
+| [`maintain-agent-config`](plugins/maintain-agent-config/README.md) | `change-claude-setup`, `check-claude-setup`, the deploy, health check and lint scripts, the memory and config-mismatch guards |
+| [`design-ui-mockups`](plugins/design-ui-mockups/README.md) | `design-canvas-mockup`, `match-figma-motion`, a guard for what opens on your screen |
+| [`fix-chrome-extension-connection`](plugins/fix-chrome-extension-connection/README.md) | Diagnoses and fixes Claude in Chrome connection failures |
+| [`plugin-overrides`](plugins/plugin-overrides/README.md) | Your own instructions for a skill or agent in another plugin, without forking it |
+| [`rules-matcher`](plugins/rules-matcher/README.md) | Matches work against a pack of rule files and reports the files not read since they changed, so others can write skills on their own rules |
+| [`domain-guard`](plugins/domain-guard/README.md) | Keeps a session's writes inside the domain it started in, and its repos free of the other domains' words, from the domains plugins declare |
+| [`open-diffs-in-zed`](plugins/open-diffs-in-zed/README.md) | The `open-in-zed` skill and the `open-zed-diff` tool |
+| [`quiet-transcript-display`](plugins/quiet-transcript-display/README.md) | A quiet transcript display that hides routine tool rows |
+| [`wrap-typescript-language-server`](plugins/wrap-typescript-language-server/README.md) | A TypeScript language server wrapper that caps the Node heap |
+
+Each plugin's README is short and links to a `docs/` folder with the details.
 
 ## Where a rule goes
 
