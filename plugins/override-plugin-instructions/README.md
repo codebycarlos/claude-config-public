@@ -15,7 +15,7 @@ Inside each folder the path is `<plugin>/skills/<skill>/SKILL.md` or `<plugin>/a
 ## Install
 
 ```text
-/plugin install override-plugin-instructions --marketplace codebycarlos/claude-config-public
+/plugin install override-plugin-instructions --marketplace <owner>/claude-config-public
 ```
 
 It is a mod, so a session loads it with the plugin and there is nothing else to set up.

@@ -8,7 +8,7 @@ Claude Code has built-in files for these. Use a user-level `~/.claude/CLAUDE.md`
 
 ## Examples
 
-For a pull-request skill, saved as `overrides/manage-team-pull-requests/skills/manage-pull-requests/SKILL.md`:
+For a pull-request skill, saved as `overrides/manage-team-pull-requests/skills/ship-changes/SKILL.md`:
 
 ```md
 My additions to this skill:
@@ -18,7 +18,7 @@ My additions to this skill:
 - Put the ticket key at the start of the pull request title.
 ```
 
-For the `adversarial-reviewer` agent in `team-reviews`, saved as `overrides/team-reviews/agents/adversarial-reviewer.md`:
+For the `team-reviewer` agent in `team-reviews`, saved as `overrides/team-reviews/agents/team-reviewer.md`:
 
 ```md
 My additions:
