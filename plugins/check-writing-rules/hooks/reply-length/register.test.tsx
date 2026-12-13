@@ -6,7 +6,7 @@ const input = { turnId: 't1', index: 0, model: 'm', messageCount: 1 }
 function bottom(on: any, replies: string[], seen: string[]) {
   let call = 0
   on('turn.step', async function* (_: any, e: any) {
-    const text = replies[Math.min(call++, replies.length - 1)]
+    const text = replies[Math.min(call++, replies.length - 1)] ?? ''
     seen.push(text)
     yield { kind: 'text', index: 0, text }
     return { turnId: e.turnId, index: e.index, answer: text, toolUses: [], stopReason: 'end_turn', usage: null }
@@ -48,7 +48,7 @@ test('a Slack draft past 2.5x is sent back', async ($, on) => {
   const { shown } = await run($)
   expect(shown).toEqual([words(50)])
   expect(session.appended().length).toBe(1)
-  const sent = JSON.stringify(session.appended()[0].message)
+  const sent = JSON.stringify(session.appended()[0]?.message)
   expect(sent).toContain('Send it again, shorter')
 })
 

@@ -30,7 +30,8 @@ function wire($: any, on: any, fs: Record<string, string>, spawned: string[] = [
     for (const path of Object.keys(fs)) {
       if (!path.startsWith(prefix)) continue
       const rest = path.slice(prefix.length)
-      seen.set(rest.split('/')[0], { name: rest.split('/')[0], kind: rest.includes('/') ? 'dir' : 'file', size: 0, mtimeMs: 0, isLink: false })
+      const first = rest.split('/')[0] ?? ''
+      seen.set(first, { name: first, kind: rest.includes('/') ? 'dir' : 'file', size: 0, mtimeMs: 0, isLink: false })
     }
     if (!seen.size) throw new Error('ENOENT')
     return { value: [...seen.values()] }
@@ -69,20 +70,20 @@ test('a skill with no override runs unchanged', async ($, on) => {
 test('an agent spawn gets the override ahead of its task', async ($, on) => {
   const spawned: string[] = []
   wire($, on, files(), spawned)
-  await $.agent.spawn({ prompt: 'TASK', subagentType: 'pr:rev' })
+  await $.agent.spawn({ prompt: 'TASK', subagentType: 'pr:rev' } as never)
   expect(spawned[0]).toMatch(/^The user's own additions to the `pr:rev` agent \(plugin scope[^]*TEAM-REV\n\nTASK$/)
 })
 
 test('an agent with no override gets its task as given', async ($, on) => {
   const spawned: string[] = []
   wire($, on, files(), spawned)
-  await $.agent.spawn({ prompt: 'TASK', subagentType: 'general-purpose' })
+  await $.agent.spawn({ prompt: 'TASK', subagentType: 'general-purpose' } as never)
   expect(spawned).toEqual(['TASK'])
 })
 
 test('an override that cannot be read refuses the spawn', async ($, on) => {
   wire($, on, files(), [], ['overrides/pr/agents/rev.md'])
-  const out = await $.agent.spawn({ prompt: 'TASK', subagentType: 'pr:rev' })
+  const out = await $.agent.spawn({ prompt: 'TASK', subagentType: 'pr:rev' } as never)
   expect(out.deny).toContain('pr:rev')
 })
 

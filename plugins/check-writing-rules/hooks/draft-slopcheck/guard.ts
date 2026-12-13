@@ -16,7 +16,7 @@ function scan(text: string): Draft[] {
     if (body === undefined) {
       const q = QUOTE.exec(line)
       if (q) {
-        quote = [...(quote ?? []), q[1]]
+        quote = [...(quote ?? []), q[1] ?? '']
         continue
       }
       if (quote) {
@@ -26,7 +26,7 @@ function scan(text: string): Draft[] {
       const m = OPEN.exec(line)
       if (m) {
         body = []
-        ticks = m[1].length
+        ticks = (m[1] ?? '').length
       }
     } else if (new RegExp('^[ \\t]*`{' + ticks + ',}[ \\t]*$').test(line)) {
       found.push({ text: body.join('\n'), fenced: true })

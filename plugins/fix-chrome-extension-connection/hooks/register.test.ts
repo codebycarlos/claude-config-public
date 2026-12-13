@@ -23,7 +23,7 @@ test('a clean result is left alone', async ($, on) => {
 })
 
 test('a not-connected result adds the diagnosis and the fix command', async ($, on) => {
-  on('process.run', () => ({ value: { exitCode: 0, stdout: 'FAIL | Chrome is not running | open it', stderr: '' } }))
+  on('process.run', () => ({ value: { exitCode: 0, stdout: 'FAIL | Chrome is not running | open it', stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }))
   on('tool.call', { tool: TOOL }, () => ({
     isError: true,
     result: 'err',

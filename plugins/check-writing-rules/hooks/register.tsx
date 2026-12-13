@@ -13,6 +13,6 @@ export const register: Register = (on, options) => {
   pastMisses(on, options)
   copyDraft(on, options)
   concisionWarn(on, options)
-  ticketTitleGuard(on)
-  writingContext(on)
+  ticketTitleGuard(on, options)
+  writingContext(on, options)
 }

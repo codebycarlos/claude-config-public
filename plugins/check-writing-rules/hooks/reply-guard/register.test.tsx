@@ -7,7 +7,7 @@ const BLOCK = JSON.stringify({ decision: 'block', reason: 'Ticket key with no ti
 function bottom(on: any, replies: string[], seen: string[]) {
   let call = 0
   on('turn.step', async function* (_: any, e: any) {
-    const text = replies[Math.min(call++, replies.length - 1)]
+    const text = replies[Math.min(call++, replies.length - 1)] ?? ''
     seen.push(text)
     yield { kind: 'text', index: 0, text }
     return { turnId: e.turnId, index: e.index, answer: text, toolUses: [], stopReason: 'end_turn', usage: null }
@@ -25,7 +25,7 @@ function host(on: any, verdict: (stdin: string) => string) {
       return slop(e.init.stdin)
     }
     if (argv[0] === 'sh') return { value: { exitCode: 0, stdout: '/home/x/.claude', stderr: '' } }
-    if (argv[0] === 'cat') return catResult(argv[1])
+    if (argv[0] === 'cat') return catResult(argv[1] ?? '')
     if (argv[0] === 'pwd') return { value: { exitCode: 0, stdout: '/work\n', stderr: '' } }
     const stdout = argv[2] === '/cache/tickets-plugin/1.0.0/hooks/ticket-title-guard.py' ? verdict(e.stdin) : ''
     return { value: { exitCode: 0, stdout, stderr: '' } }
@@ -67,7 +67,7 @@ test('a reply with a bare ticket key is retried and the bad text is never yielde
   expect(shown).toEqual([GOOD])
   expect(result.answer).toBe(GOOD)
   expect(session.appended().length).toBe(1)
-  expect(JSON.stringify(session.appended()[0].message)).toContain('Ticket key with no title')
+  expect(JSON.stringify(session.appended()[0]?.message)).toContain('Ticket key with no title')
 })
 
 test('retries stop at two, then the reply goes through for the Stop hooks', async ($, on) => {
@@ -107,7 +107,7 @@ test('a four-backtick draft with a slopcheck hit is retried and the bad text is 
   const { shown } = await run($)
   expect(seen).toEqual([DRAFT_BAD, DRAFT_GOOD])
   expect(shown).toEqual([DRAFT_GOOD])
-  expect(JSON.stringify(session.appended()[0].message)).toContain('A draft has a slopcheck hit')
+  expect(JSON.stringify(session.appended()[0]?.message)).toContain('A draft has a slopcheck hit')
 })
 
 test('a reply with no draft block spawns no slopcheck run', async ($, on) => {
@@ -160,7 +160,7 @@ test('a fenced draft with no critic stamp is retried and the unstamped text is n
   const { shown } = await run($)
   expect(seen).toEqual([UNSTAMPED, STAMPED])
   expect(shown).toEqual([STAMPED])
-  expect(JSON.stringify(session.appended()[0].message)).toContain('no critic stamp')
+  expect(JSON.stringify(session.appended()[0]?.message)).toContain('no critic stamp')
 })
 
 test('a blockquote draft needs no critic stamp', async ($, on) => {

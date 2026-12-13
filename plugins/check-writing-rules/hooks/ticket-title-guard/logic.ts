@@ -8,7 +8,7 @@ const PROTECTED = /`[^`]*`|https?:\/\/\S+/g
 const FENCE = /^\s*(```|~~~)/
 
 const within = (span: number[], start: number, end: number) => {
-  const isInside = span[0] <= start && end <= span[1]
+  const isInside = (span[0] ?? 0) <= start && end <= (span[1] ?? 0)
   return isInside
 }
 
@@ -26,7 +26,7 @@ export function bareKeys(text: string): string[] {
     }
     const spans = [...line.matchAll(PROTECTED)].map(m => [m.index!, m.index! + m[0].length])
     for (const m of line.matchAll(KEY)) {
-      if (NOT_TICKETS.has(m[1])) {
+      if (NOT_TICKETS.has(m[1] ?? '')) {
         continue
       }
       const start = m.index!

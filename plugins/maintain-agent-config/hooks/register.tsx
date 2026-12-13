@@ -8,5 +8,5 @@ export const register: Register = (on, options) => {
   memoryGuard(on, options)
   deployedConfigGuard(on, options)
   hookVsModWarn(on, options)
-  spendingContext(on)
+  spendingContext(on, options)
 }

@@ -10,7 +10,7 @@ function fake(files: Record<string, string>, links: string[] = [], tracked: stri
       for (const path of paths) {
         if (!path.startsWith(prefix)) continue
         const rest = path.slice(prefix.length)
-        const first = rest.split('/')[0]
+        const first = rest.split('/')[0] ?? ''
         const full = `${prefix}${first}`
         names.set(first, { name: first, kind: rest.includes('/') ? 'dir' : 'file', isLink: links.includes(full) })
       }
@@ -19,7 +19,7 @@ function fake(files: Record<string, string>, links: string[] = [], tracked: stri
     },
     async read(path: string) {
       if (!(path in files)) throw new Error('ENOENT')
-      return files[path]
+      return files[path] as string
     },
     async tracked(path: string) {
       return tracked.includes(path)

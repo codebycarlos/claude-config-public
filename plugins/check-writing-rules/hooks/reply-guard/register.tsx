@@ -36,7 +36,7 @@ function installPaths(installed: string): Record<string, string> {
   const paths: Record<string, string> = {}
   for (const [key, entries] of Object.entries(registry)) {
     const installPath = entries?.find(entry => entry.installPath)?.installPath
-    if (installPath) paths[key.split('@')[0]] = installPath
+    if (installPath) paths[key.split('@')[0] ?? key] = installPath
   }
   return paths
 }

@@ -73,7 +73,7 @@ export async function resolve(io: Io, sources: readonly Source[], kind: Kind, pl
   if (!NAME.test(name ?? '') || (plugin && !NAME.test(plugin))) return null
   const found = await holders(io, sources, kind, name)
   if (plugin) return found.has(plugin) ? plugin : null
-  return found.size === 1 ? [...found][0] : null
+  return found.size === 1 ? ([...found][0] ?? null) : null
 }
 
 function labelFor(scope: Scope, plugin: string, kind: Kind, name: string, path: string, committed: boolean): string {
