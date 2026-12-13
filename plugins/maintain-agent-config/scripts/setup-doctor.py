@@ -769,7 +769,7 @@ def enabled_plugins_agree(ctx):
         raise Skip("no private half")
     def enabled(path):
         try:
-            return (json.loads(read_text(path) or "{}").get("enabledPlugins") or {})
+            return app_hooks.without_app_plugins(json.loads(read_text(path) or "{}"))
         except ValueError:
             return None
     live, repo = enabled(ctx.config / "settings.json"), enabled(ctx.private / "settings.json")
