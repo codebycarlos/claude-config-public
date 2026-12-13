@@ -4,7 +4,7 @@ const ADVICE: readonly (readonly [string, string])[] = [
   ['tab group no longer exists', 'Call tabs_context_mcp with createIfEmpty: true now, then retry on the new tab.'],
   ['[BLOCKED: Cookie/query string data]', 'The extension hides output that looks like cookies or query strings. Strip URLs and the characters = & ? inside the page script and return innerText, or reword the read.'],
   ['Leave site?', 'Unsaved changes. Blur the field, wait 15 s for the autosave, then navigate. Never pass force: true.'],
-  ['Claude cannot access this site', "The site is on the extension's block list (reddit.com is). Do not retry: use another source and say so."],
+  ['Claude cannot access this site', "The site is on the extension's block list (a social site often is). Do not retry: use another source and say so."],
   ['Settings, Customize, or Plugins', 'The extension refuses claude.ai Settings, Customize and Plugins pages under any permission. Give the author the exact steps in one message.'],
   ['Inspected target navigated or closed', 'A wait inside the script spanned a navigation. Call tabs_context_mcp, then read again without sleeping across a page change.'],
   ['input schema was not in your prompt', 'Load every Chrome tool schema with one ToolSearch call before using them.'],

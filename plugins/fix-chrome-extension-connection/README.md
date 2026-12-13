@@ -15,7 +15,7 @@ tells Claude what to try, then Claude asks you only for what only you can do.
 ## Install
 
 ```text
-/plugin install fix-chrome-extension-connection --marketplace codebycarlos/claude-config-public
+/plugin install fix-chrome-extension-connection --marketplace <owner>/claude-config-public
 ```
 
 ## Try it
