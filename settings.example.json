@@ -36,7 +36,8 @@
     "design-ui-mockups@claude-config": true,
     "check-writing-rules@claude-config": true,
     "guard-github-commands@claude-config": true,
-    "add-local-instructions@claude-config": true
+    "add-local-instructions@claude-config": true,
+    "rules-matcher@claude-config": true
   },
   "extraKnownMarketplaces": {
     "claude-config": {
