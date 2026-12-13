@@ -5,7 +5,7 @@
 // folder and makes every other declaration that domain's fence. Neither reads anything but those
 // files, and both report a problem instead of guessing, so the caller can warn that it cannot tell.
 
-import { dataProblem, load, otherOf, ownsStart } from './guard'
+import { dataProblem, load, matchLength, otherOf, ownsStart } from './guard'
 import type { Domain, Io, Other } from './guard'
 
 type Engine = any
@@ -13,11 +13,12 @@ type Engine = any
 export type Declaration = { plugin: string; name: string; precedence: number; data: Record<string, unknown>; shared?: boolean }
 
 const SHARED_KEYS = ['neutral_servers', 'neutral_folders', 'neutral_repos', 'neutral_starts']
-const OWNING_KEYS = ['folders', 'scratch', 'repos', 'servers', 'terms', 'plugins']
+const OWNING_KEYS = ['folders', 'scratch', 'repos', 'servers', 'terms', 'plugins', 'policy']
 
-export type Found = { declarations: Declaration[]; problems: string[] }
+/** `problems` lists the declarations left out because they cannot be used; `failure` means the declarations cannot be found at all. */
+export type Found = { declarations: Declaration[]; problems: string[]; failure?: string }
 
-export type Chosen = { domain: Domain; name: string } | { problem: string }
+export type Chosen = { domain: Domain; name: string; declaration?: Declaration; notice?: string } | { problem: string }
 
 /** Stands for the domain's name when the session started in a folder no domain owns. */
 export const UNOWNED = 'no declared domain'
@@ -32,7 +33,7 @@ export function sharedProblem(data: Record<string, unknown>): string | undefined
   return undefined
 }
 
-function asObject(value: unknown): Record<string, unknown> | undefined {
+export function asObject(value: unknown): Record<string, unknown> | undefined {
   return typeof value === 'object' && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : undefined
 }
 
@@ -48,9 +49,9 @@ export async function discover($: Engine): Promise<Found> {
     plugins = asObject(asObject(JSON.parse(String(await $.fs.read(`${config}/plugins/installed_plugins.json`))))?.plugins)
     enabled = asObject(await $.settings.read({ key: 'enabledPlugins' })) ?? {}
   } catch (error) {
-    return { declarations, problems: [`the installed plugins cannot be read: ${String(error)}`] }
+    return { declarations, problems, failure: `the installed plugins cannot be read: ${String(error)}` }
   }
-  if (!plugins) return { declarations, problems: ['the installed plugins list has no plugins object'] }
+  if (!plugins) return { declarations, problems, failure: 'the installed plugins list has no plugins object' }
   for (const [key, entries] of Object.entries(plugins)) {
     if (enabled[key] !== true) continue
     const root = asObject(Array.isArray(entries) ? entries[0] : undefined)?.installPath
@@ -90,7 +91,6 @@ function strings(data: Record<string, unknown>, key: string): string[] {
 export async function pick(io: Io, all: Declaration[], start: string): Promise<Chosen> {
   const shared = all.filter(d => d.shared)
   const declarations = all.filter(d => !d.shared)
-  if (declarations.length === 0) return { problem: 'no plugin declares a domain' }
   for (const d of shared) {
     const problem = sharedProblem(d.data)
     if (problem) return { problem: `${d.plugin}: ${problem}` }
@@ -107,21 +107,29 @@ export async function pick(io: Io, all: Declaration[], start: string): Promise<C
   const owners: Declaration[] = []
   for (const d of declarations) if (await ownsStart(await load(io, d.data), io, start)) owners.push(d)
   if (owners.length === 0) {
-    const union = (key: string) => [...declarations, ...shared].flatMap(d => strings(d.data, key))
     const data = {
       folders: [],
-      scratch: union('scratch'),
-      neutral_starts: union('neutral_starts'),
-      deny_unowned_start: !declarations.some(d => d.data.deny_unowned_start === false),
+      neutral_starts: shared.flatMap(d => strings(d.data, 'neutral_starts')),
+      deny_unowned_start: declarations.some(d => d.data.deny_unowned_start === true),
     }
     return { domain: await load(io, data), name: UNOWNED }
   }
   owners.sort((a, b) => b.precedence - a.precedence)
-  const [first, second] = owners
-  if (second && second.precedence === first!.precedence) {
-    return { problem: `the start folder belongs to both ${first!.name} and ${second.name} at the same precedence` }
+  const tied = owners.filter(d => d.precedence === owners[0]!.precedence)
+  let first = tied[0]!
+  let notice: string | undefined
+  if (tied.length > 1) {
+    let longest = -1
+    for (const d of tied) {
+      const length = await matchLength(await load(io, d.data), io, start)
+      if (length > longest) {
+        longest = length
+        first = d
+      }
+    }
+    notice = `${tied.map(d => d.name).join(' and ')} own the start folder at the same precedence, so ${first.name} applies, by its longest matching folder and then declaration order`
   }
   const others: Other[] = []
   for (const d of declarations) if (d !== first) others.push(await otherOf(io, d.name, d.data))
-  return { domain: await load(io, withShared(first!.data), others), name: first!.name }
+  return { domain: await load(io, withShared(first.data), others), name: first.name, declaration: first, ...(notice ? { notice } : {}) }
 }

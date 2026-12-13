@@ -1,7 +1,7 @@
 import { expect, test } from 'claude-code/testing'
 import { SPEC } from './cases'
 import { HOME, ROOT, withRoot } from './fixture'
-import { MOD_CALL, domainGuard } from './mod'
+import { MOD_CALL, POLICY_TOOL, domainGuard } from './mod'
 
 // The mod end to end over mocked engine calls: the folders below exist, the session starts in
 // acme, and `domain.json` is the spec the cases use.
@@ -12,7 +12,7 @@ const PLUGIN = '/plugins/acme'
 const ZETA_PLUGIN = '/plugins/zeta'
 const INSTALLED = JSON.stringify({ plugins: { 'acme-data@m': [{ installPath: PLUGIN }], 'zeta-data@m': [{ installPath: ZETA_PLUGIN }] } })
 
-function machine(on: any, vars: Record<string, string> = {}, failCwd = false, domainText: string | null = DOMAIN, zetaText: string | null = null, enabled: Record<string, boolean> = { 'acme-data@m': true, 'zeta-data@m': true }) {
+function machine(on: any, vars: Record<string, string> = {}, failCwd = false, domainText: string | null = DOMAIN, zetaText: string | null = null, enabled: Record<string, boolean> = { 'acme-data@m': true, 'zeta-data@m': true }, installed = INSTALLED) {
   on('env.get', (_: unknown, e: { name: string }) => ({ value: { HOME, ...vars }[e.name] }))
   on('session.cwd', () => {
     if (failCwd) throw new Error('no folder')
@@ -21,7 +21,7 @@ function machine(on: any, vars: Record<string, string> = {}, failCwd = false, do
   on('session.root', () => ({ value: `${ROOT}/acme` }))
   on('settings.read', () => ({ value: { enabledPlugins: enabled } }))
   const files: Record<string, string | null> = {
-    [`${HOME}/.claude/plugins/installed_plugins.json`]: INSTALLED,
+    [`${HOME}/.claude/plugins/installed_plugins.json`]: installed,
     [`${PLUGIN}/domain.json`]: domainText,
     [`${ZETA_PLUGIN}/domain.json`]: zetaText,
   }
@@ -101,32 +101,38 @@ test('a guard that fails refuses the call and says how to carry on', async ($, o
   expect(out.deny).toContain('final report')
 })
 
-test('a missing domain.json lets a write run with a warning that says why', async ($, on) => {
+test('a missing domain.json leaves the session unguarded', async ($, on) => {
   machine(on, {}, false, null)
   const out = await run($, 'Write', { file_path: `${ROOT}/acme/a.txt`, content: 'hello' })
   expect(out.deny).toBeUndefined()
+  expect(warned(out)).toBe(false)
+})
+
+test('a domain.json that does not parse is left out, so the guard has nothing to apply', async ($, on) => {
+  machine(on, {}, false, '{ not json')
+  const out = await run($, 'Write', { file_path: `${ROOT}/acme/a.txt`, content: 'hello' })
+  expect(warned(out)).toBe(false)
+})
+
+test('a domain.json that owns no folder is left out, so the guard has nothing to apply', async ($, on) => {
+  machine(on, {}, false, JSON.stringify({ folders: [] }))
+  const out = await run($, 'Write', { file_path: `${ROOT}/acme/a.txt`, content: 'hello' })
+  expect(warned(out)).toBe(false)
+})
+
+test('an installed plugins list that cannot be read warns on a write', async ($, on) => {
+  machine(on, {}, false, DOMAIN, null, undefined, '{ not json')
+  const out = await run($, 'Write', { file_path: `${ROOT}/acme/a.txt`, content: 'hello' })
   expect(warnings(out)[0]).toContain('cannot be read')
   expect(warnings(out)[0]).toContain('Nothing was blocked')
 })
 
-test('a domain.json that does not parse lets a write run with a warning', async ($, on) => {
-  machine(on, {}, false, '{ not json')
-  const out = await run($, 'Write', { file_path: `${ROOT}/acme/a.txt`, content: 'hello' })
-  expect(warned(out)).toBe(true)
-})
+const STRICT = withRoot(JSON.stringify({ ...SPEC, neutral_starts: [`@ROOT@/setup`], deny_unowned_start: true }))
+const QUIET = withRoot(JSON.stringify({ ...SPEC }))
 
-test('a domain.json that owns no folder lets a write run with a warning', async ($, on) => {
-  machine(on, {}, false, JSON.stringify({ folders: [] }))
-  const out = await run($, 'Write', { file_path: `${ROOT}/acme/a.txt`, content: 'hello' })
-  expect(warned(out)).toBe(true)
-})
-
-const STRICT = withRoot(JSON.stringify({ ...SPEC, neutral_starts: [`@ROOT@/setup`] }))
-const QUIET = withRoot(JSON.stringify({ ...SPEC, deny_unowned_start: false }))
-
-test('a write from a session started in no domain warns by default', async ($, on) => {
+test('a write from a session started in no domain warns once a declaration opts in', async ($, on) => {
   machine(on, { CLAUDE_PROJECT_DIR: `${ROOT}/other` }, false, STRICT)
-  const out = await run($, 'Write', { file_path: OUT, content: 'hello' })
+  const out = await run($, 'Write', { file_path: `${ROOT}/elsewhere/a.txt`, content: 'hello' })
   expect(warned(out)).toBe(true)
   expect(out.deny).toBeUndefined()
   expect(warnings(out)[0]).toContain('a folder no domain owns')
@@ -134,15 +140,21 @@ test('a write from a session started in no domain warns by default', async ($, o
   expect(warnings(out)[0]).not.toContain('no declared domain domain')
 })
 
-test('a neutral start folder and a scratch write carry no warning', async ($, on) => {
-  machine(on, { CLAUDE_PROJECT_DIR: `${ROOT}/setup` }, false, STRICT)
-  const neutral = await run($, 'Write', { file_path: `${ROOT}/setup/a.txt`, content: 'hello' })
-  const scratch = await run($, 'Write', { file_path: `${ROOT}/scratch/a.txt`, content: 'hello' })
+const SETUP = JSON.stringify({ shared: true, neutral_starts: [`${ROOT}/setup`] })
+
+test('a shared neutral start folder and a write into the start folder carry no warning', async ($, on) => {
+  machine(on, { CLAUDE_PROJECT_DIR: `${ROOT}/setup` }, false, STRICT, SETUP)
+  const neutral = await run($, 'Write', { file_path: `${ROOT}/elsewhere/a.txt`, content: 'hello' })
   expect(warned(neutral)).toBe(false)
-  expect(warned(scratch)).toBe(false)
 })
 
-test('with deny_unowned_start false a session started in no domain is not guarded', async ($, on) => {
+test('a neutral start folder a domain lists for itself does not reach a session in no domain', async ($, on) => {
+  machine(on, { CLAUDE_PROJECT_DIR: `${ROOT}/setup` }, false, STRICT)
+  const out = await run($, 'Write', { file_path: `${ROOT}/elsewhere/a.txt`, content: 'hello' })
+  expect(warned(out)).toBe(true)
+})
+
+test('by default a session started in no domain is not guarded', async ($, on) => {
   machine(on, { CLAUDE_PROJECT_DIR: `${ROOT}/other` }, false, QUIET)
   const out = await run($, 'Write', { file_path: OUT, content: 'hello' })
   expect(warned(out)).toBe(false)
@@ -168,10 +180,12 @@ test('a declaration of a plugin that is not enabled is not read', async ($, on) 
   expect(warned(out)).toBe(false)
 })
 
-test('a declaration that cannot be parsed warns on a write', async ($, on) => {
+test('a declaration that cannot be parsed leaves the others in force', async ($, on) => {
   machine(on, {}, false, DOMAIN, '{ not json')
-  const out = await run($, 'Write', { file_path: `${ROOT}/acme/a.txt`, content: 'hello' })
-  expect(warned(out)).toBe(true)
+  const inside = await run($, 'Write', { file_path: `${ROOT}/acme/a.txt`, content: 'hello' })
+  const outside = await run($, 'Write', { file_path: OUT, content: 'hello' })
+  expect(warned(inside)).toBe(false)
+  expect(warnings(outside)[0]).toContain('outside the acme-data domain')
 })
 
 // A subagent reads the same warning as the main session: nothing is asked, so nothing can wait.
@@ -207,11 +221,19 @@ test('the override variable lets a subagent through without a warning', async ($
   expect(warned(out)).toBe(false)
 })
 
-test('when two domains own the start folder at one precedence a write warns', async ($, on) => {
+test('when two domains own the start folder at one precedence the first declared applies and the tie is logged once', async ($, on) => {
   const RIVAL = withRoot(JSON.stringify({ name: 'rival', folders: ['@ROOT@/acme'] }))
+  const logs: string[] = []
+  on('ui.log', (_: unknown, e: any) => {
+    logs.push(JSON.stringify(e))
+    return { value: undefined }
+  })
   machine(on, {}, false, DOMAIN, RIVAL)
-  const out = await run($, 'Write', { file_path: `${ROOT}/acme/a.txt`, content: 'hello' })
-  expect(warnings(out)[0]).toContain('cannot be read')
+  const first = await run($, 'Write', { file_path: `${ROOT}/acme/a.txt`, content: 'hello' })
+  const second = await run($, 'Write', { file_path: OUT, content: 'hello' })
+  expect(warned(first)).toBe(false)
+  expect(warnings(second)[0]).toContain('outside the acme-data domain')
+  expect(logs.filter(l => l.includes('same precedence'))).toHaveLength(1)
 })
 
 test('a guard that fails refuses a subagent call the same way', async ($, on) => {
@@ -222,8 +244,8 @@ test('a guard that fails refuses a subagent call the same way', async ($, on) =>
 
 // A call that writes nothing cannot cross any fence, so it carries no warning even with no usable declaration.
 
-test('with a declaration that cannot be read a command that only reads carries no warning', async ($, on) => {
-  machine(on, {}, false, '{ not json')
+test('with an installed plugins list that cannot be read a command that only reads carries no warning', async ($, on) => {
+  machine(on, {}, false, DOMAIN, null, undefined, '{ not json')
   const command = `cd ${ROOT}/other && find . -type f | head -50; grep -rn acme . | cut -c1-170; cat a.json 2>/dev/null`
   const main = await run($, 'Bash', { command })
   const agent = await run($, 'Bash', { command }, 'a1')
@@ -233,8 +255,8 @@ test('with a declaration that cannot be read a command that only reads carries n
   expect(warned(connector)).toBe(false)
 })
 
-test('with a declaration that cannot be read a command that writes carries a warning', async ($, on) => {
-  machine(on, {}, false, '{ not json')
+test('with an installed plugins list that cannot be read a command that writes carries a warning', async ($, on) => {
+  machine(on, {}, false, DOMAIN, null, undefined, '{ not json')
   const main = await run($, 'Bash', { command: `echo hi > ${ROOT}/acme/a.txt` })
   const commit = await run($, 'Bash', { command: 'git commit -m "anything"' })
   const connector = await run($, 'mcp__mail__send_message', { body: 'x' })
@@ -251,14 +273,14 @@ test('nothing is asked or denied: the permission check is never involved', async
 
 // A call another plugin issues through `$.tool.call` shows its issuer no context, so a crossing one is refused.
 // The test kit's `$` carries no `env` or `fs`, so the guard's own hook runs here over a stub built from the same mocks.
-function hooked(vars: Record<string, string> = {}, domainText: string | null = DOMAIN) {
+function hooked(vars: Record<string, string> = {}, domainText: string | null = DOMAIN, installed = INSTALLED) {
   const handlers: Array<(...a: any[]) => any> = []
   domainGuard(((_event: string, _matcher: unknown, fn: (...a: any[]) => any) => {
     handlers.push(fn)
     return { catch: () => undefined }
   }) as never)
   const mocks: Record<string, (...a: any[]) => any> = {}
-  machine((event: string, fn: (...a: any[]) => any) => { mocks[event] = fn }, vars, false, domainText)
+  machine((event: string, fn: (...a: any[]) => any) => { mocks[event] = fn }, vars, false, domainText, null, undefined, installed)
   const settle = (r: any) => {
     if (r && 'deny' in r) throw new Error(r.deny)
     return r?.value
@@ -298,24 +320,24 @@ test('a crossing call issued by the engine runs with a warning', async () => {
   expect(warned(out)).toBe(true)
 })
 
-test('a call issued by another plugin is refused when the declarations cannot be read and it writes', async () => {
-  const guard = hooked({}, '{ not json')
+test('a call issued by another plugin is refused when the installed plugins list cannot be read and it writes', async () => {
+  const guard = hooked({}, DOMAIN, '{ not json')
   const out = await guard({ tool: 'Write', file_path: `${ROOT}/acme/a.txt`, content: 'x' }, fromPlugin('other-plugin'))
   expect(out.deny).toBe(MOD_CALL)
 })
 
-test('a call issued by another plugin that only reads runs when the declarations cannot be read', async () => {
-  const guard = hooked({}, '{ not json')
+test('a call issued by another plugin that only reads runs when the installed plugins list cannot be read', async () => {
+  const guard = hooked({}, DOMAIN, '{ not json')
   const out = await guard({ tool: 'Bash', command: `cd ${ROOT}/other && cat a.json` }, fromPlugin('other-plugin'))
   expect(out.ran).toBe(true)
 })
 
-test('a write issued by another plugin from a session started in no domain is refused, and a scratch write runs', async () => {
+test('a write issued by another plugin from an opted-in session started in no domain is refused, and a write into its start folder runs', async () => {
   const guard = hooked({ CLAUDE_PROJECT_DIR: `${ROOT}/other` }, STRICT)
-  const refused = await guard({ tool: 'Write', file_path: OUT, content: 'x' }, fromPlugin('other-plugin'))
-  const scratch = await guard({ tool: 'Write', file_path: `${ROOT}/scratch/a.txt`, content: 'x' }, fromPlugin('other-plugin'))
+  const refused = await guard({ tool: 'Write', file_path: `${ROOT}/elsewhere/a.txt`, content: 'x' }, fromPlugin('other-plugin'))
+  const inside = await guard({ tool: 'Write', file_path: OUT, content: 'x' }, fromPlugin('other-plugin'))
   expect(refused.deny).toBe(MOD_CALL)
-  expect(scratch.ran).toBe(true)
+  expect(inside.ran).toBe(true)
 })
 
 test('a connector write issued by another plugin is refused and a read runs', async () => {
@@ -340,4 +362,31 @@ test('the override variable lets a call issued by another plugin through', async
   const guard = hooked({ CLAUDE_DOMAIN_OVERRIDE: '1' })
   const out = await guard({ tool: 'Write', file_path: OUT, content: 'x' }, fromPlugin('other-plugin'))
   expect(out.ran).toBe(true)
+})
+
+// The policy tool: another installed plugin reads the owning domain's policy through `$.tool.call`.
+const POLICIED = withRoot(JSON.stringify({ ...SPEC, terms: ['\\bacme\\b'], policy: { merge: { deny_gh_merge: true, reason: 'Use the queue.' }, checker_tool: 'mcp__acme__check' } }))
+
+test('the policy tool returns the policy of the domain that owns the start folder', async ($, on) => {
+  machine(on, {}, false, POLICIED)
+  const out = await $.tool.call({ tool: POLICY_TOOL })
+  expect(JSON.parse(out.result)).toEqual({ merge: { deny_gh_merge: true, reason: 'Use the queue.' }, checker_tool: 'mcp__acme__check' })
+})
+
+test('the policy tool returns an empty policy for a session started in no domain', async ($, on) => {
+  machine(on, { CLAUDE_PROJECT_DIR: `${ROOT}/other` }, false, POLICIED)
+  const out = await $.tool.call({ tool: POLICY_TOOL })
+  expect(JSON.parse(out.result)).toEqual({})
+})
+
+test('the policy tool is registered when the session starts', async ($, on) => {
+  const registered: string[] = []
+  on('tool.register', (_: unknown, e: { name: string }) => {
+    registered.push(e.name)
+    return { value: { tool: POLICY_TOOL } }
+  })
+  on('session.start', (_: unknown, e: { cwd: string }) => ({ cwd: e.cwd }))
+  machine(on)
+  await $.session.start({ cwd: `${ROOT}/acme` })
+  expect(registered).toContain('policy')
 })

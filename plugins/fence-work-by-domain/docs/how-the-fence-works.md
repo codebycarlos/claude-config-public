@@ -5,8 +5,9 @@
 The guard starts from the folder the session began in and asks each declared domain whether it owns it, by folder, by the main checkout of a worktree, or by the `origin` of the repo.
 
 - **One domain owns it:** that domain applies, and every other declaration becomes its fence.
-- **Two own it:** the higher `precedence` applies. With a tie, calls that write carry a warning that the guard could not tell.
-- **None owns it:** writes carry a warning that the session started in a folder no domain owns, except to scratch and from a `neutral_starts` folder. `deny_unowned_start: false` in any declaration turns this off, and a shared declaration cannot set it. Nothing is blocked.
+- **Two own it:** the higher `precedence` applies. With a tie, the domain with the longest matching folder applies, then the one declared first, and the guard says so once.
+- **None owns it:** nothing is guarded unless a declaration sets `deny_unowned_start: true`. Then writes carry a warning, except to the session's own start folder, to a shared `neutral_starts` folder and to shared scratch. A shared declaration cannot set the flag, and no domain's scratch or neutral starts apply. Nothing is blocked.
+- **Nothing declared:** no plugin declares a domain, so nothing is guarded.
 
 ## What it checks
 
@@ -31,14 +32,11 @@ Set `CLAUDE_DOMAIN_OVERRIDE=1` in a session's environment to turn the warnings o
 
 ## When the guard cannot tell
 
-Every call that writes carries a warning saying the guard could not check it, when:
+Every call that writes carries a warning saying the guard could not check it, when the installed plugins list or the settings cannot be read.
 
-- the installed plugins list or the settings cannot be read,
-- a `domain.json` exists and cannot be parsed, or lists no folder,
-- no enabled plugin declares a domain,
-- two domains own the start folder at the same precedence.
+One `domain.json` that cannot be read or lists no folder is left out and reported once, and the other declarations still apply.
 
-A call that writes nothing still runs in each of these cases, because a read cannot cross a fence.
+A call that writes nothing still runs in that case, because a read cannot cross a fence.
 
 When the guard itself throws, that one call is refused, and the reason tells the agent to carry on and list the call in its report. A crashed guard is not a prompt, so it stays a refusal.
 
@@ -49,6 +47,6 @@ When the guard itself throws, that one call is refused, and the reason tells the
 | `~/Code/acme` | a file or repo `acme` owns | no warning |
 | `~/Code/acme` | a file or repo `zeta` owns | runs, with a warning |
 | `~/Code/acme` | a commit, pull request, branch or tag carrying a `zeta` term, aimed at a repo `zeta` does not own | the same |
-| a folder no domain owns | anything outside scratch | runs, with a warning, unless a declaration sets `deny_unowned_start` to `false` |
+| a folder no domain owns | anything outside the start folder and shared scratch | runs, with a warning only when a declaration sets `deny_unowned_start` to `true` |
 
-When a declaration cannot be read, or no plugin declares a domain, every call that writes carries a warning saying the guard could not check it. A call that only reads carries none. A call another plugin issues through `$.tool.call` shows its issuer no warning, so a crossing one is refused.
+When the installed plugins list or the settings cannot be read, every call that writes carries a warning saying the guard could not check it. A call that only reads carries none. A call another plugin issues through `$.tool.call` shows its issuer no warning, so a crossing one is refused.

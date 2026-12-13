@@ -15,7 +15,7 @@ A call that crosses the fence still runs. The agent that made it reads a warning
 ## Install
 
 ```text
-/plugin install fence-work-by-domain --marketplace codebycarlos/claude-config-public
+/plugin install fence-work-by-domain --marketplace <owner>/claude-config-public
 ```
 
 ## Try it

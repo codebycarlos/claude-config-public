@@ -19,7 +19,8 @@ Only `folders` is required. Every list holds strings.
 | `terms` | case-insensitive regexes, matched as whole words | the words that belong to the domain: product names, ticket prefixes |
 | `precedence` | a whole number, 0 when absent | which domain applies when two own the start folder |
 | `neutral_starts` | paths | start folders no domain owns that carry no warning |
-| `deny_unowned_start` | `false` | turns off the warning on writes from a session started in a folder no domain owns. Absent leaves the warning on, and no declaration needs to set `true`. Nothing is blocked either way |
+| `deny_unowned_start` | `true` | opts in to a warning on writes from a session started in a folder no domain owns, outside scratch and outside the session's own start folder. Absent or `false` leaves such a session unguarded, and `false` in one declaration never cancels another's `true`. Nothing is blocked either way |
+| `policy` | an object | the domain's own rules for other plugins to read: branch names, commits, merging, pushing, the workflow and the writing checker. Every key is optional and absent means no rule. See "Policy" below |
 | `plugins` | `name@marketplace` strings | plugins the domain's own tooling enables for sessions started in it. The guard does not read the list |
 | `ticket_prefixes` | ticket-key prefixes | the domain's tracker keys, for that domain's own plugins. The guard does not read the list: put a key pattern that should fence in `terms` |
 
@@ -33,7 +34,50 @@ Entries that are neutral to every domain, such as a folder every session may edi
 { "name": "everywhere", "shared": true, "neutral_folders": ["~/.claude/settings.json"] }
 ```
 
-A shared declaration owns nothing and has no terms, so it never fences anything. The guard cannot use one that also lists `folders`, `scratch`, `repos`, `servers`, `terms`, `plugins` or `deny_unowned_start`: every call that writes then carries a warning that the guard could not check it, until the file is fixed. A shared file that cannot be read does the same. With no domain declared, a shared declaration does nothing.
+A shared declaration owns nothing and has no terms, so it never fences anything. The guard cannot use one that also lists `folders`, `scratch`, `repos`, `servers`, `terms`, `plugins`, `policy` or `deny_unowned_start`: every call that writes then carries a warning that the guard could not check it, until the file is fixed. A shared file that cannot be read does the same. With no domain declared, a shared declaration does nothing.
+
+## Policy
+
+The rules about how a domain's people work live in its declaration. The core plugin carries the mechanism and never the rule: it reads `policy` from the domain that owns the session's start folder. An unowned folder has an empty policy, and so does a domain that sets none. Every key is optional and every default is open: an absent key, or one with the wrong type, adds no rule.
+
+```json
+{
+  "folders": ["~/Code/acme"],
+  "policy": {
+    "branch": { "pattern": "^[a-z]+/[a-z0-9-]+$", "release_pattern": "^release/", "deny_prefixes": ["wip/"] },
+    "commit": {
+      "ticket_keys": "deny",
+      "deny_trailers": ["^Co-Authored-By:"],
+      "style_patterns": [{ "pattern": "\\.$", "label": "full stop", "message": "End the subject without a full stop." }]
+    },
+    "merge": { "deny_gh_merge": true, "reason": "Merging happens in the merge queue." },
+    "push": { "lint_command": "bun run lint", "lint_files_glob": "**/*.ts" },
+    "workflow": { "required_skill": { "plugin": "acme-workflow@acme-config", "skill": "ship-changes" } },
+    "checker_tool": "mcp__acme-writing__check"
+  }
+}
+```
+
+| Key | Holds | Means when set |
+|---|---|---|
+| `branch.pattern` | a regex string | a new branch name has to match it |
+| `branch.release_pattern` | a regex string | a branch name matching it is a release branch and is exempt from `pattern` |
+| `branch.deny_prefixes` | strings | a new branch name may not start with any of them |
+| `commit.ticket_keys` | `"deny"` or `"allow"` | `"deny"` refuses a ticket key in a commit message, `"allow"` and absent permit one |
+| `commit.deny_trailers` | regex strings | a commit message line matching one is refused |
+| `commit.style_patterns` | `{ pattern, label, message }` objects | a commit message matching `pattern` is flagged with `label` and `message` |
+| `merge.deny_gh_merge` | `true` | `gh pr merge` is refused |
+| `merge.reason` | a string | the sentence shown with that refusal |
+| `push.lint_command` | a command string | run before a push |
+| `push.lint_files_glob` | a glob | the changed files that make `lint_command` run. Absent means every push |
+| `workflow.required_skill` | `{ plugin, skill }` | the skill, as a `name@marketplace` plugin key and a skill name, that has to be enabled before the enforcing plugin treats its workflow rules as met |
+| `checker_tool` | an MCP tool name | the writing checker tool a plugin points people at |
+
+### Reading it
+
+The reader is `readPolicy($)` in `hooks/fence-work-by-domain/policy.ts` of this plugin. It picks the domain that owns the session's start folder, as the guard does, and returns that declaration's `policy` with each wrong-typed key dropped. `policyOf(data)` does the same for one declaration's data. A shared declaration cannot carry `policy`.
+
+Another installed plugin cannot import the reader, so the plugin also registers a tool. Call `mcp__fence-work-by-domain__policy` with no input through `$.tool.call`. It returns the policy as a JSON string: the owning domain's, or `{}` for a session in no domain. A plugin that finds the tool missing treats it as an empty policy.
 
 ## An example with two domains
 
@@ -49,6 +93,6 @@ With both plugins enabled, an `acme` session warns on a commit that mentions `ze
 
 ## Terms
 
-Write a term as a regex fragment. The guard wraps it so it matches only as a whole word, so `acme` does not match `acmeology`. Escape dots and use `\\b` inside JSON, as in `"caption\\.ed"` or `"\\bAC-\\d+"`.
+Write a term as a regex fragment. The guard wraps it so it matches only as a whole word, so `acme` does not match `acmeology`. Escape dots and use `\\b` inside JSON, as in `"acme\\.app"` or `"\\bAC-\\d+"`.
 
 A domain's own terms are allowed in its own repos. They carry a warning in a neutral folder or repo, and another domain's terms carry one in every repo that domain does not own.

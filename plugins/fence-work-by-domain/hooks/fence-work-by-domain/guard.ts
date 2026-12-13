@@ -1,7 +1,7 @@
 // Keep one domain's work inside that domain.
 //
 // Inside a domain the engine warns about every write that leaves it. A session started in a folder
-// no domain owns gets the same warnings, unless a declaration turns that off. Inside a domain it checks:
+// no domain owns is unguarded, unless a declaration opts in to the same warnings. Inside a domain it checks:
 //
 // 1. Files, repos and connectors are written only when the domain owns them, they are scratch, or
 //    the domain lists them as neutral.
@@ -24,9 +24,10 @@
 //   neutral_folders  paths its sessions may write into without the terms
 //   neutral_repos    GitHub owner/name globs, the same
 //   neutral_starts   start folders no domain owns that the engine leaves alone
-//   deny_unowned_start  a session started in a folder no domain owns warns on a write, except a
-//                    neutral start folder and scratch; `false` in any declaration turns that
-//                    off, absent leaves it on. Nothing is blocked either way
+//   deny_unowned_start  `true` makes a session started in a folder no domain owns warn on a write,
+//                    except into its own start folder, a neutral start folder and shared scratch;
+//                    absent or `false` leaves such a session unguarded. Nothing is blocked either way
+//   policy           other plugins' rules for the domain, read by policy.ts and ignored by the guard
 //   terms            case-insensitive regexes, matched as whole words
 //
 // A declaration with `"shared": true` is another kind: it lists only the four neutral_* fields, owns
@@ -252,6 +253,14 @@ export async function otherOf(io: Io, name: string, data: Record<string, unknown
 /** Whether the domain owns a path, by folder, by the common dir of a worktree, or by origin. */
 export function ownsStart(d: Domain, io: Io, path: string): Promise<boolean> {
   return ownsPath(d, io, path)
+}
+
+/** How long the longest folder of the domain holding the path is, 0 when it owns the path by worktree or origin only. */
+export async function matchLength(d: Domain, io: Io, path: string): Promise<number> {
+  const real = await expand(io, path)
+  let best = 0
+  for (const folder of d.folders) if (under(io, real, [folder])) best = Math.max(best, folder.length)
+  return best
 }
 
 /** Why a declaration cannot be trusted to name a domain, or undefined when it can. */
@@ -1262,15 +1271,22 @@ async function writeCrosses(d: Domain, io: Io, write: Write): Promise<boolean> {
 /** A write from a session started where no domain applies, unless the data turns that warning off. */
 async function unownedWrites(d: Domain, io: Io, payload: Payload): Promise<boolean> {
   const { tool, input } = payload
-  if (under(io, await expand(io, payload.start), d.neutralStarts)) return false
+  const start = await expand(io, payload.start)
+  if (under(io, start, d.neutralStarts)) return false
+  const insideStart = (path: string) => under(io, path, [start])
   if (FILE_TOOLS.has(tool)) {
     const path = (input.file_path as string | undefined) || (input.notebook_path as string | undefined)
+    if (path && insideStart(await expand(io, path))) return false
     return !(await isScratch(d, io, path))
   }
   if (tool.startsWith('mcp__')) return mcpWrite(tool.split('__')[2] ?? '')
   if (tool !== 'Bash') return false
   const writes = await bashWrites(io, (input.command as string | undefined) || '', payload.cwd || payload.start)
-  for (const w of writes) if (!(await scratchWrite(d, io, w))) return true
+  for (const w of writes) {
+    if (await scratchWrite(d, io, w)) continue
+    if (w[0] === 'path' && insideStart(await expand(io, w[1]))) continue
+    return true
+  }
   return false
 }
 

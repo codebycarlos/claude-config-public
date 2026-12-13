@@ -1,6 +1,7 @@
 import { expect, test } from 'claude-code/testing'
 import { SPEC } from './cases'
 import { discover, pick, sharedProblem } from './domains'
+import { noteOnce } from './mod'
 import type { Declaration } from './domains'
 import { HOME, ROOT, fixtureIo, withRoot } from './fixture'
 import { verdict } from './guard'
@@ -61,15 +62,34 @@ test('the domain with the higher precedence applies when two own the start folde
   expect('name' in chosen && chosen.name).toBe('wide')
 })
 
-test('two domains owning the start folder at the same precedence is a problem', async () => {
-  const twin = decl('twin-data', { name: 'twin', folders: [`${ROOT}/acme`], terms: ['\\btwin\\b'] })
-  const chosen = await pick(fixtureIo(), [ACME, twin], `${ROOT}/acme`)
-  expect('problem' in chosen && chosen.problem).toMatch(/both acme and twin at the same precedence/)
+test('two domains at one precedence: the longer matching folder applies and a notice says so', async () => {
+  const deep = decl('deep-data', { name: 'deep', folders: [`${ROOT}/acme/sub`], terms: ['\\bdeep\\b'] })
+  const chosen = await pick(fixtureIo(), [ACME, deep], `${ROOT}/acme/sub`)
+  expect('name' in chosen && chosen.name).toBe('deep')
+  expect('notice' in chosen && chosen.notice).toMatch(/same precedence, so deep applies/)
 })
 
-test('no declaration at all is a problem, never a pass', async () => {
-  const chosen = await pick(fixtureIo(), [], `${ROOT}/acme`)
-  expect('problem' in chosen && chosen.problem).toMatch(/no plugin declares a domain/)
+test('two domains at one precedence and one folder length: the first declared applies', async () => {
+  const twin = decl('twin-data', { name: 'twin', folders: [`${ROOT}/acme`], terms: ['\\btwin\\b'] })
+  const forward = await pick(fixtureIo(), [ACME, twin], `${ROOT}/acme`)
+  const reverse = await pick(fixtureIo(), [twin, ACME], `${ROOT}/acme`)
+  expect('name' in forward && forward.name).toBe('acme')
+  expect('name' in reverse && reverse.name).toBe('twin')
+})
+
+test('a tie notice is logged once, however many writes follow', () => {
+  const logs: string[] = []
+  const $ = { ui: { log: (text: string) => logs.push(text) } }
+  for (let n = 0; n < 3; n++) noteOnce($, 'tie notice for the once test')
+  expect(logs).toEqual(['tie notice for the once test'])
+})
+
+test('no declaration at all leaves a session open: nothing is guarded', async () => {
+  const io = fixtureIo()
+  const chosen = await pick(io, [], `${ROOT}/acme`)
+  expect('problem' in chosen).toBe(false)
+  if ('problem' in chosen) return
+  expect(await verdict(chosen.domain, io, { tool: 'Bash', input: { command: 'touch x' }, start: `${ROOT}/acme`, cwd: `${ROOT}/other` })).toBe(false)
 })
 
 test('a declaration that owns no folder is a problem naming its plugin', async () => {
@@ -77,18 +97,33 @@ test('a declaration that owns no folder is a problem naming its plugin', async (
   expect('problem' in chosen && chosen.problem).toMatch(/^empty-data: it lists no folder/)
 })
 
-test('a write from a start folder no domain owns carries a warning by default, with neutral starts from all', async () => {
-  const withSetup = decl('setup-data', { ...zetaData, neutral_starts: [`${ROOT}/setup`] })
-  const write = (start: string) => run([ACME, withSetup], start.replace(`${ROOT}/`, ''), 'touch x', start.replace(`${ROOT}/`, ''))
-  expect(await write(`${ROOT}/other`)).toBe(true)
-  expect(await write(`${ROOT}/setup`)).toBe(false)
-  expect(await run([ACME, ZETA], 'other', 'touch x')).toBe(true)
+const OPT_IN = decl('optin-data', { ...zetaData, scratch: [`${ROOT}/zscratch`], neutral_starts: [`${ROOT}/zsetup`], deny_unowned_start: true })
+
+test('a write from a start folder no domain owns is not guarded by default', async () => {
+  expect(await run([ACME, ZETA], 'other', 'touch x')).toBe(false)
+  expect(await run([ACME, ZETA], 'other', `touch ${ROOT}/acme/x`)).toBe(false)
 })
 
-test('deny_unowned_start false in any declaration turns the unowned-start warning off', async () => {
-  const quiet = decl('quiet-data', { ...zetaData, deny_unowned_start: false })
-  expect(await run([ACME, quiet], 'other', 'touch x')).toBe(false)
-  expect(await run([ACME, ZETA], 'other', 'touch x')).toBe(true)
+test('deny_unowned_start true in a declaration opts unowned sessions in, and false never cancels it', async () => {
+  const quiet = decl('quiet-data', { ...zetaData, name: 'quiet', deny_unowned_start: false })
+  expect(await run([ACME, OPT_IN], 'other', `touch ${ROOT}/elsewhere/x`)).toBe(true)
+  expect(await run([quiet, OPT_IN], 'other', `touch ${ROOT}/elsewhere/x`)).toBe(true)
+  expect(await run([OPT_IN, quiet], 'other', `touch ${ROOT}/elsewhere/x`)).toBe(true)
+})
+
+test('an opted-in unowned session may write inside its own start folder', async () => {
+  expect(await run([ACME, OPT_IN], 'other', 'touch x')).toBe(false)
+  expect(await run([ACME, OPT_IN], 'other', `touch ${ROOT}/other/sub/x`)).toBe(false)
+})
+
+test('an unowned session gets no scratch and no neutral start from any domain', async () => {
+  expect(await run([ACME, OPT_IN], 'other', `touch ${ROOT}/zscratch/x`)).toBe(true)
+  expect(await run([ACME, OPT_IN], 'zsetup', `touch ${ROOT}/elsewhere/x`)).toBe(true)
+})
+
+test('an unowned session gets the neutral starts of a shared declaration', async () => {
+  expect(await run([ACME, OPT_IN, shared], 'setup', `touch ${ROOT}/elsewhere/x`)).toBe(false)
+  expect(await run([ACME, OPT_IN, shared], 'other', `touch ${ROOT}/elsewhere/x`)).toBe(true)
 })
 
 test('a session started in an owned folder is unaffected by the unowned-start setting', async () => {
@@ -140,8 +175,8 @@ test('discover reports a domain.json that is there and cannot be used', async ()
 })
 
 test('discover reports an installed plugins list it cannot read', async () => {
-  expect((await discover(machine({}, {}))).problems[0]).toMatch(/the installed plugins cannot be read/)
-  expect((await discover(machine({ [LIST]: '{"plugins": []}' }, {}))).problems[0]).toMatch(/no plugins object/)
+  expect((await discover(machine({}, {}))).failure).toMatch(/the installed plugins cannot be read/)
+  expect((await discover(machine({ [LIST]: '{"plugins": []}' }, {}))).failure).toMatch(/no plugins object/)
 })
 
 // A shared declaration owns nothing and adds neutral entries to whichever domain the session is in.
@@ -187,13 +222,13 @@ test('a shared declaration in the shipped shape is accepted without problems', (
   expect(sharedProblem(CONFIG_SHARED.data)).toBe(undefined)
 })
 
-test('a shared declaration alone is not a domain', async () => {
+test('a shared declaration alone is not a domain and guards nothing', async () => {
   const chosen = await pick(fixtureIo(), [shared], `${ROOT}/acme`)
-  expect('problem' in chosen && chosen.problem).toMatch(/no plugin declares a domain/)
+  expect('name' in chosen && chosen.name).toBe('no declared domain')
 })
 
 test('a shared declaration that lists folders, repos, servers or terms is a problem', async () => {
-  for (const extra of [{ folders: ['/x'] }, { repos: ['a/b'] }, { servers: ['s'] }, { terms: ['x'] }, { deny_unowned_start: true }]) {
+  for (const extra of [{ folders: ['/x'] }, { repos: ['a/b'] }, { servers: ['s'] }, { terms: ['x'] }, { deny_unowned_start: true }, { policy: {} }]) {
     const bad = { ...shared, data: { ...shared.data, ...extra } }
     const chosen = await pick(fixtureIo(), [BARE, bad], `${ROOT}/acme`)
     expect('problem' in chosen && chosen.problem).toMatch(/^shared-data: a shared declaration may only list neutral entries/)
@@ -212,9 +247,11 @@ test('an unreadable shared declaration is a problem, so the call warns', async (
   expect((await discover($)).problems[0]).toMatch(/^s@m: domain.json cannot be read/)
 })
 
-test('neutral starts from a shared declaration apply when no domain owns the start folder', async () => {
-  const strict = decl('strict-data', { ...zetaData })
-  const at = (start: string) => run([ACME, strict, shared], start, 'touch x', start)
-  expect(await at('setup')).toBe(false)
-  expect(await at('other')).toBe(true)
+test('one unreadable domain.json leaves only that declaration out', async () => {
+  const $ = machine({ [LIST]: installed('a@m', 'b@m'), '/p/a/domain.json': '{ nope', '/p/b/domain.json': JSON.stringify({ folders: ['/y'] }) }, { 'a@m': true, 'b@m': true })
+  const found = await discover($)
+  expect(found.failure).toBeUndefined()
+  expect(found.declarations.map(d => d.plugin)).toEqual(['b'])
+  expect(found.problems).toHaveLength(1)
+  expect(found.problems[0]).toMatch(/^a@m: domain.json cannot be read/)
 })

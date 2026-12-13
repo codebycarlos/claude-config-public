@@ -7,6 +7,7 @@ import type { Register } from 'claude-code'
 import { UNOWNED, discover, pick } from './domains'
 import { bashWrites, mcpWrite, verdict } from './guard'
 import type { Io } from './guard'
+import { readPolicy } from './policy'
 import { dirname, basename, isAbs, join, normpath } from './posix'
 
 type Engine = any
@@ -89,6 +90,15 @@ export async function ioFor($: Engine, cwd: string, withEnv: boolean): Promise<I
   }
 }
 
+const told = new Set<string>()
+
+/** Logs a notice the first time it is seen in this process, so a repeated write does not repeat it. */
+export function noteOnce($: Engine, text: string): void {
+  if (told.has(text)) return
+  told.add(text)
+  $.ui.log(text)
+}
+
 /** Stands for the domain's name when the declarations cannot say which domain applies. */
 export const UNKNOWN = 'declared'
 
@@ -113,12 +123,14 @@ export async function crosses($: Engine, e: Record<string, unknown>): Promise<st
   const io = await ioFor($, cwd, tool === 'Bash')
   const { tool: _tool, tool_use_id: _id, ...input } = e
   const found = await discover($)
-  const chosen = found.problems.length > 0 ? { problem: found.problems.join('; ') } : await pick(io, found.declarations, start)
+  for (const problem of found.problems) noteOnce($, `Domain guard leaves one declaration out: ${problem}`)
+  const chosen = found.failure ? { problem: found.failure } : await pick(io, found.declarations, start)
   if ('problem' in chosen) {
     if (!(await writes(io, tool, input, cwd))) return false
     $.ui.log(`Domain guard cannot tell which domain applies, so a call that writes is not let through: ${chosen.problem}`)
     return UNKNOWN
   }
+  if (chosen.notice) noteOnce($, `Domain guard: ${chosen.notice}`)
   return (await verdict(chosen.domain, io, { tool, input, start, cwd })) ? chosen.name : false
 }
 
@@ -151,6 +163,15 @@ function withContext(ran: any, text: string): any {
   return { ...ran, context: [...(ran.context ?? []), text] }
 }
 
+export const POLICY_TOOL = 'mcp__fence-work-by-domain__policy'
+
+const POLICY_SPEC = {
+  name: 'policy',
+  description: "The policy of the domain that owns this session's start folder, as JSON: branch, commit, merge, push and workflow rules and the writing checker tool. An empty object means no rule.",
+  inputSchema: { type: 'object', properties: {} },
+  isDeferred: false,
+}
+
 export function domainGuard(on: Parameters<Register>[0]): void {
   // The call runs and the warning rides on its result. A call a plugin issues (`$.tool.call`) shows
   // its issuer no context, so a crossing one is refused outright.
@@ -167,4 +188,9 @@ export function domainGuard(on: Parameters<Register>[0]): void {
     if (next.called) return next(e)
     return { deny: FAILED }
   }) as never)
+  on('session.start', (async ($: Engine, e: Record<string, unknown>, next: any) => {
+    await $.tool.register(POLICY_SPEC)
+    return next(e)
+  }) as never)
+  on('tool.run', { tool: POLICY_TOOL } as never, (async ($: Engine) => ({ result: JSON.stringify(await readPolicy($)) })) as never).catch((async () => ({ result: '{}' })) as never)
 }
