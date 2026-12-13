@@ -22,6 +22,7 @@ A plugin may name another plugin only through a `dependencies` entry in its own 
 | reserved prefix | A plugin name starting with a reserved prefix |
 | `model-name` | A model name in a plugin file, outside `models.json` |
 | `model-pin` | An agent or skill `model:` line that differs from `models.json` |
+| duplicate name | One plugin name in two marketplaces, since the lint can read only one of them |
 
 ## Layers
 
@@ -35,9 +36,9 @@ With `--layers`, the lint also holds the [layer rule](architecture.md): nothing 
 |---|---|
 | `layer-outward` | A dependency, or an allowed cross-marketplace dependency, that points to the same or a higher rank. It has no baseline |
 | `layer-unranked` | A marketplace the layers file does not list. It has no baseline |
-| `layer-name` | A file that names a marketplace of the same or a higher rank. It counts against the baseline |
+| `layer-name` | A file, test files included, that names a marketplace or plugin of the same or a higher rank. It counts against the baseline |
 
-Fix `layer-outward` by moving the shared part inward or dropping the dependency. Fix `layer-name` by removing the name. Without `--layers` none of these run.
+A dependency counts when it sits in a plugin's `plugin.json` or in its entry in `marketplace.json`. Fix `layer-outward` by moving the shared part inward or dropping the dependency. Fix `layer-name` by removing the name. Without `--layers` none of these run.
 
 ## The baseline
 
@@ -55,4 +56,4 @@ when the file cannot be read.
 | `ignore_plugins` | Plugins the lint skips |
 | `exempt_paths` | Files that may name a plugin, each with a reason, such as a table that documents where plugins live |
 
-Prefer removing the name to adding an exemption.
+An entry that matches nothing, because its plugin, script or file is gone, prints a note asking you to remove it. Prefer removing the name to adding an exemption.

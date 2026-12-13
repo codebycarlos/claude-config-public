@@ -55,6 +55,20 @@ def find_plugins(plugin_dirs, ignore=frozenset()):
     return found
 
 
+def duplicate_names(plugin_dirs, ignore=frozenset()):
+    """One failure per plugin name found in two marketplaces: find_plugins keeps only the last, so the first goes unlinted."""
+    seen = {}
+    for base in plugin_dirs:
+        base = Path(base)
+        if not base.is_dir():
+            continue
+        for entry in sorted(base.iterdir()):
+            if entry.name not in ignore and is_plugin_dir(entry):
+                seen.setdefault(entry.name, []).append(entry)
+    return [f"duplicate-name: {name} is in {' and '.join(str(e.parent) for e in paths)}; keep one, since the lint can read only one of them"
+            for name, paths in sorted(seen.items()) if len({e.resolve() for e in paths}) > 1]
+
+
 def declared_dependencies(plugin_dir):
     try:
         data = json.loads((plugin_dir / ".claude-plugin" / "plugin.json").read_text(encoding="utf-8"))
@@ -68,18 +82,31 @@ def declared_dependencies(plugin_dir):
     return names
 
 
+def parse_refs(dependencies):
+    refs = []
+    for dep in dependencies or []:
+        name = dep.get("name") if isinstance(dep, dict) else dep
+        if isinstance(name, str):
+            plugin, _, market = name.partition("@")
+            refs.append((plugin, market or None))
+    return refs
+
+
 def dependency_refs(plugin_dir):
     """(plugin name, marketplace or None) for each dependency in a plugin's plugin.json."""
     try:
         data = json.loads((plugin_dir / ".claude-plugin" / "plugin.json").read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return []
+    return parse_refs(data.get("dependencies"))
+
+
+def marketplace_dependency_refs(plugin_dir):
+    """The same, from the plugin's entry in its marketplace.json, which can declare dependencies too."""
     refs = []
-    for dep in data.get("dependencies") or []:
-        name = dep.get("name") if isinstance(dep, dict) else dep
-        if isinstance(name, str):
-            plugin, _, market = name.partition("@")
-            refs.append((plugin, market or None))
+    for entry in marketplace_file(plugin_dir.parent).get("plugins") or []:
+        if isinstance(entry, dict) and entry.get("name") == plugin_dir.name:
+            refs += parse_refs(entry.get("dependencies"))
     return refs
 
 
@@ -110,7 +137,7 @@ def layer_problems(plugins, ranks):
         if mine not in ranks:
             problems.append(f"layer-unranked: {name} sits in marketplace {mine!r}, which has no rank in the layers file")
             continue
-        for plugin, market in dependency_refs(root):
+        for plugin, market in dependency_refs(root) + marketplace_dependency_refs(root):
             if market is None and plugin in plugins and plugins[plugin].parent != base:
                 home = marketplace_file(plugins[plugin].parent).get("name")
                 problems.append(f"layer-bare: {name} depends on {plugin} with no marketplace, and {plugin} lives in {home!r}, not in {mine!r}; write it as {plugin}@{home}")
@@ -143,18 +170,21 @@ def layer_names(plugins, ranks):
         if not outward:
             continue
         pattern = re.compile(r"(?<![\w-])(" + "|".join(re.escape(m) for m in outward) + r")(?![\w-])")
-        for path in walk_files(root):
+        for path in walk_files(root, tests=True):
             for line in read_text(path).splitlines():
                 for match in pattern.finditer(line):
                     counts[("layer-name", name, match.group(1), str(path.relative_to(root)))] += 1
     return counts
 
 
-def walk_files(plugin_dir):
+def walk_files(plugin_dir, tests=False):
+    """Every file of a plugin the lint reads. A deployed plugin ships its test files, so the layer
+    check passes tests=True; the other rules leave tests out because a test names its subject."""
+    skipped = (".pyc",) if tests else (".pyc", ".test.ts", ".test.tsx")
     for dirpath, dirnames, filenames in os.walk(plugin_dir):
         dirnames[:] = [d for d in dirnames if d not in SKIP_DIRS]
         for name in filenames:
-            if name.endswith((".pyc", ".test.ts", ".test.tsx")):
+            if name.endswith(skipped):
                 continue
             yield Path(dirpath) / name
 
@@ -356,6 +386,37 @@ def load_exempt(path):
     return {(e["plugin"], e["file"]): e["reason"] for e in data.get("exempt_paths", []) if e.get("reason")}
 
 
+def hook_scripts(plugin_dir):
+    try:
+        data = json.loads((plugin_dir / "hooks" / "hooks.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return set()
+    return {hook_script(hook.get("command", "")) for groups in (data.get("hooks") or {}).values()
+            for group in groups for hook in group.get("hooks") or [] if hook.get("type") == "command"}
+
+
+def unused_allow_entries(allow_path, plugin_dirs):
+    """Notices for allow entries that match nothing: the plugin is gone, or it has no such command hook, file or name."""
+    try:
+        data = json.loads(Path(allow_path).read_text(encoding="utf-8"))
+    except (OSError, ValueError, TypeError):
+        return []
+    plugins = find_plugins(plugin_dirs)
+    notices = []
+    for entry in data.get("classic_hooks", []):
+        root = plugins.get(entry.get("plugin"))
+        if root is None or entry.get("script") not in hook_scripts(root):
+            notices.append(f"allow entry matches nothing, remove it: classic_hooks {entry.get('plugin')} {entry.get('script')}")
+    for entry in data.get("exempt_paths", []):
+        root = plugins.get(entry.get("plugin"))
+        if root is None or not (root / str(entry.get("file"))).is_file():
+            notices.append(f"allow entry matches nothing, remove it: exempt_paths {entry.get('plugin')} {entry.get('file')}")
+    for entry in data.get("ignore_plugins", []):
+        if entry.get("plugin") not in plugins:
+            notices.append(f"allow entry matches nothing, remove it: ignore_plugins {entry.get('plugin')}")
+    return notices
+
+
 def load_baseline(path):
     """The baseline as a dict, or None when the file exists and cannot be read."""
     if not Path(path).exists():
@@ -382,7 +443,7 @@ def lint(plugin_dirs, baseline_path, allow_path=None, layers_path=None):
         return [f"the layers file {layers_path} cannot be read"], []
     plugins, counts = collect(plugin_dirs, allowed, ignore, exempt, ranks)
     baseline = load_baseline(baseline_path)
-    failures = list(graph_problems(plugins))
+    failures = duplicate_names(plugin_dirs, ignore) + list(graph_problems(plugins))
     if ranks:
         failures += layer_problems(plugins, ranks)
     if baseline is None:
@@ -393,6 +454,7 @@ def lint(plugin_dirs, baseline_path, allow_path=None, layers_path=None):
             target = f" -> {b}" if b else ""
             failures.append(f"{rule}: {a}{target} in {rel} ({n} now, {baseline.get(key, 0)} allowed)")
     notices = [f"exempt, declared: {plugin} {rel}: {reason}" for (plugin, rel), reason in sorted(exempt.items())]
+    notices += unused_allow_entries(allow_path, plugin_dirs) if allow_path else []
     notices += [f"baseline entry gone, remove it: {k[0]} {k[1]} {k[2]} {k[3]}" for k in sorted(baseline) if counts.get(k, 0) < baseline[k]]
     return failures, notices
 

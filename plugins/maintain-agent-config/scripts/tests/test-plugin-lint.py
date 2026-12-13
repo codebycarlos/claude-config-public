@@ -173,4 +173,57 @@ with tempfile.TemporaryDirectory() as tmp:
     failures, _ = lint.lint(dirs, baseline)
     check("without a layers file nothing layered is checked", [f for f in failures if f.startswith("layer-")], [])
 
+with tempfile.TemporaryDirectory() as tmp:
+    base = Path(tmp)
+    make_market(base, "core-market", "core-one")
+    make_market(base, "top-market", "top-one", dependencies=["core-one@core-market"], allow_cross=["core-market"])
+    layers = base / "layers.json"
+    layers.write_text(json.dumps({"layers": {"core-market": 1, "top-market": 3}}))
+    baseline = base / "baseline.json"
+    baseline.write_text("[]")
+    dirs = [base / "core-market", base / "top-market"]
+
+    (base / "core-market" / "core-one" / "notes.test.ts").write_text("const outer = 'top-market'\n")
+    failures, _ = lint.lint(dirs, baseline, layers_path=layers)
+    check("a test file naming an outer marketplace fails", any(f.startswith("layer-name: core-one -> top-market") and "notes.test.ts" in f for f in failures), True)
+    check("the other rules still leave test files out", any(f.startswith("name-in-code") for f in failures), False)
+    (base / "core-market" / "core-one" / "notes.test.ts").unlink()
+
+    market_file = base / "core-market" / ".claude-plugin" / "marketplace.json"
+    market_file.write_text(json.dumps({"name": "core-market", "plugins": [{"name": "core-one", "source": "./core-one", "dependencies": ["top-one@top-market"]}]}))
+    failures, _ = lint.lint(dirs, baseline, layers_path=layers)
+    check("an outward dependency in a marketplace entry fails", any(f.startswith("layer-outward: core-one") and "top-one@top-market" in f for f in failures), True)
+    market_file.write_text(json.dumps({"name": "core-market", "plugins": [{"name": "core-one", "source": "./core-one", "dependencies": [{"name": "top-one@top-market"}]}]}))
+    failures, _ = lint.lint(dirs, baseline, layers_path=layers)
+    check("an outward dependency written as an object fails", any(f.startswith("layer-outward: core-one") for f in failures), True)
+    market_file.write_text(json.dumps({"name": "core-market", "plugins": [{"name": "core-one", "source": "./core-one"}]}))
+    failures, _ = lint.lint(dirs, baseline, layers_path=layers)
+    check("a marketplace entry with no dependencies passes", [f for f in failures if f.startswith("layer-")], [])
+
+    make_market(base, "top-market", "core-one")
+    failures, _ = lint.lint(dirs, baseline, layers_path=layers)
+    check("one plugin name in two marketplaces fails", any(f.startswith("duplicate-name: core-one") for f in failures), True)
+    failures, _ = lint.lint([base / "core-market", base / "core-market"], baseline)
+    check("the same marketplace listed twice is not a duplicate", [f for f in failures if f.startswith("duplicate-name")], [])
+
+with tempfile.TemporaryDirectory() as tmp:
+    base = Path(tmp)
+    make(base, "alpha", hook="run.py", code="")
+    baseline = base / "baseline.json"
+    baseline.write_text("[]")
+    dirs = [base / "plugins"]
+    allow = base / "allow.json"
+    allow.write_text(json.dumps({
+        "classic_hooks": [{"plugin": "alpha", "script": "run.py", "reason": "r"}, {"plugin": "alpha", "script": "gone.sh", "reason": "r"},
+                          {"plugin": "ghost", "script": "run.py", "reason": "r"}],
+        "exempt_paths": [{"plugin": "alpha", "file": "hooks/run.py", "reason": "r"}, {"plugin": "alpha", "file": "nope.md", "reason": "r"}],
+        "ignore_plugins": [{"plugin": "alpha", "reason": "r"}, {"plugin": "ghost", "reason": "r"}]}))
+    _, notices = lint.lint(dirs, baseline, allow)
+    unused = [n for n in notices if n.startswith("allow entry matches nothing")]
+    check("a hook entry for a script the plugin does not register is noticed", any("classic_hooks alpha gone.sh" in n for n in unused), True)
+    check("a hook entry for a plugin that is gone is noticed", any("classic_hooks ghost run.py" in n for n in unused), True)
+    check("an exempt path to a missing file is noticed", any("exempt_paths alpha nope.md" in n for n in unused), True)
+    check("an ignore entry for a plugin that is gone is noticed", any("ignore_plugins ghost" in n for n in unused), True)
+    check("entries that match something are not noticed", len(unused), 4)
+
 sys.exit(1 if failed else 0)
