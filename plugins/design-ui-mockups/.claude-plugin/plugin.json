@@ -1,8 +1,16 @@
 {
   "name": "design-ui-mockups",
-  "version": "1.7.1",
+  "version": "1.8.0",
   "description": "UI and design work: Figma mockups and motion matching, and the screen guard",
   "author": {
     "name": "claude-config-public"
+  },
+  "userConfig": {
+    "codeFolder": {
+      "type": "string",
+      "title": "Code folder",
+      "description": "The folder under your home that holds your code, so the screen guard can tell it from scratch folders",
+      "default": "Code"
+    }
   }
 }

@@ -15,7 +15,7 @@ model to build. The other matches a Figma animation in code by fitting your scre
 ## Install
 
 ```text
-/plugin install design-ui-mockups --marketplace codebycarlos/claude-config-public
+/plugin install design-ui-mockups --marketplace <owner>/claude-config-public
 ```
 
 ## Try it
@@ -35,3 +35,7 @@ Claude loads the skill that fits and follows it.
 - [Matching Figma motion](docs/match-figma-motion.md): why it fits a recording, and the steps.
 - [The screen guard](docs/screen-guard.md): what it warns about, what it refuses, and how it fails.
 - [Models](docs/models.md): the builder model and how to change it.
+
+## Settings
+
+- `codeFolder`: the folder under your home that holds your code, `Code` by default. The screen guard treats paths outside it as scratch.

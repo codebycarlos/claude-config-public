@@ -9,7 +9,8 @@ const FORWARD =
 const WRITES_CODE =
   /<<|\bsed\s+-i|\bswiftc\b|\bswift\s+\S+\.swift|\bpython3?\s+-\s|\bperl\s+-[a-z]*i|>\s*\S+\.(swift|m|mm|py)\b/
 const TEMP_PATH = /(^|[\s'"=])(\/private)?(\/tmp|\/var\/folders)\//
-const CODE_TREE = /(~|\/Users\/[^/\s]+)\/Code\/[^/\s]+\//
+const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+const codeTree = (folder: string) => new RegExp(`(~|/Users/[^/\\s]+)/${escapeRe(folder)}/[^/\\s]+/`)
 const CODE_FILE = /\.(swift|m|mm|py|js|ts)$/
 const EDITORS = new Set(['zed', 'code', 'cursor'])
 const APP_TARGET = /\.app\/?$/
@@ -32,6 +33,8 @@ export type Env = {
   cwd: string
   // Where a path lands with every link followed, or undefined when it leads nowhere.
   real: (path: string) => Promise<string | undefined>
+  // The folder under home that holds the user's code, "Code" unless set.
+  codeFolder?: string
 }
 
 const PUNCT = ';&|\n'
@@ -196,9 +199,9 @@ export function segmentShows(allWords: string[]): boolean {
   return !(appLaunch && hasLetter(flags, 'g'))
 }
 
-export function bashDecision(command: string): Decision {
+export function bashDecision(command: string, codeFolder = 'Code'): Decision {
   const writesForwardCode = FORWARD.test(command) && WRITES_CODE.test(command)
-  const scratch = TEMP_PATH.test(command) || !CODE_TREE.test(command)
+  const scratch = TEMP_PATH.test(command) || !codeTree(codeFolder).test(command)
   if (writesForwardCode && scratch) {
     return { kind: 'deny', reason: REFUSED }
   }
@@ -244,7 +247,7 @@ export async function realpath(path: string, env: Env): Promise<string> {
 export async function inScratch(path: string, env: Env): Promise<boolean> {
   const full = await realpath(path, env)
   const inTemp = TEMP_PATH.test(' ' + full)
-  const inCode = full.startsWith(env.home + '/Code/')
+  const inCode = full.startsWith(`${env.home}/${env.codeFolder ?? 'Code'}/`)
   return inTemp || !inCode
 }
 
@@ -259,7 +262,7 @@ export async function fileDecision(input: Record<string, unknown>, env: Env): Pr
 
 export async function decision(tool: string, input: Record<string, unknown>, env: Env): Promise<Decision> {
   if (tool === 'Bash') {
-    return bashDecision(String(input.command ?? ''))
+    return bashDecision(String(input.command ?? ''), env.codeFolder)
   }
   if (tool === 'Write' || tool === 'Edit') {
     return fileDecision(input, env)
