@@ -1,73 +1,32 @@
 # claude-config-public
 
-My Claude Code setup. Claude writes like a colleague, follows git and ticket conventions without
-reminders, and spends tokens where the work needs them.
+Claude Code plugins for writing like a colleague, following git and ticket conventions, and keeping a setup healthy. Each plugin works on its own.
 
-## Quick start
+## Plugins
+
+| Plugin | What it does |
+|---|---|
+| [`check-writing-rules`](plugins/check-writing-rules/README.md) | The writing guide, the `slopcheck` tool and the checks on outgoing copy |
+| [`guard-github-commands`](plugins/guard-github-commands/README.md) | Guards for commits, branches, pushes, merges and pull request text |
+| [`maintain-agent-config`](plugins/maintain-agent-config/README.md) | The deploy, health check and lint scripts, and the skills for changing a setup |
+| [`design-ui-mockups`](plugins/design-ui-mockups/README.md) | Mocks up a feature on a design canvas, and matches a Figma animation in code |
+| [`fix-chrome-extension-connection`](plugins/fix-chrome-extension-connection/README.md) | Diagnoses and fixes Claude in Chrome connection failures |
+| [`plugin-overrides`](plugins/plugin-overrides/README.md) | Your own instructions for a skill or agent in another plugin, without forking it |
+| [`rules-matcher`](plugins/rules-matcher/README.md) | Matches work against a pack of rule files and reports the ones not read since they changed |
+| [`domain-guard`](plugins/domain-guard/README.md) | Keeps a session's writes inside the domain it started in |
+| [`open-diffs-in-zed`](plugins/open-diffs-in-zed/README.md) | Opens a diff or a file in Zed |
+| [`quiet-transcript-display`](plugins/quiet-transcript-display/README.md) | Hides routine tool rows in the transcript |
+| [`wrap-typescript-language-server`](plugins/wrap-typescript-language-server/README.md) | Caps the Node heap of the TypeScript language server |
+
+Each plugin's README is short and links to a `docs/` folder with the details.
+
+## Deploy
 
 ```sh
 python3 plugins/maintain-agent-config/scripts/deploy-config.py
 ```
 
-Restart Claude Code afterwards. The script copies the instruction files into `~/.claude`, registers
-the marketplaces, installs or updates each plugin and runs the health check. It never overwrites an
-edit made in `~/.claude`: it reports it instead.
-
-A plugin's installed copy changes only when the `version` in its `.claude-plugin/plugin.json`
-changes, so bump it with every change.
-
-## Plugins
-
-Each plugin is self-contained: its skills, agents, mods and the helpers they run live in its own
-folder, so you can copy one on its own.
-
-| Plugin | Gives you |
-|---|---|
-| [`check-writing-rules`](plugins/check-writing-rules/README.md) | The writing guide, the `slopcheck` tool and outgoing-copy guard, reply length checks, `document-style`, `learn-from-misses`, and the `writing-critic` and `fact-checker` agents |
-| [`guard-github-commands`](plugins/guard-github-commands/README.md) | Guards for commits, branches, pushes, merges and pull request text |
-| [`maintain-agent-config`](plugins/maintain-agent-config/README.md) | `change-claude-setup`, `check-claude-setup`, the deploy, health check and lint scripts, the memory and config-mismatch guards |
-| [`design-ui-mockups`](plugins/design-ui-mockups/README.md) | `design-canvas-mockup`, `match-figma-motion`, a guard for what opens on your screen |
-| [`fix-chrome-extension-connection`](plugins/fix-chrome-extension-connection/README.md) | Diagnoses and fixes Claude in Chrome connection failures |
-| [`plugin-overrides`](plugins/plugin-overrides/README.md) | Your own instructions for a skill or agent in another plugin, without forking it |
-| [`rules-matcher`](plugins/rules-matcher/README.md) | Matches work against a pack of rule files and reports the files not read since they changed, so others can write skills on their own rules |
-| [`domain-guard`](plugins/domain-guard/README.md) | Keeps a session's writes inside the domain it started in, and its repos free of the other domains' words, from the domains plugins declare |
-| [`open-diffs-in-zed`](plugins/open-diffs-in-zed/README.md) | The `open-in-zed` skill and the `open-zed-diff` tool |
-| [`quiet-transcript-display`](plugins/quiet-transcript-display/README.md) | A quiet transcript display that hides routine tool rows |
-| [`wrap-typescript-language-server`](plugins/wrap-typescript-language-server/README.md) | A TypeScript language server wrapper that caps the Node heap |
-
-Each plugin's README is short and links to a `docs/` folder with the details.
-
-## Where a rule goes
-
-A rule lives in one place, because two copies diverge.
-
-| If the rule... | Put it in |
-|---|---|
-| binds everything Claude writes, chat included | `WRITING.md` |
-| only matters at document length | `document-style` |
-| is a phrase a script can catch | the phrasing checker, which prints the replacement |
-| is a procedure with steps | a skill |
-| keeps being broken and a script can check it | a mod |
-| is how work gets done in one repo | that repo's `AGENTS.md` |
-| stops being true on its own, like a flaky test | memory |
-
-## Switches
-
-| Variable | Effect for the session |
-|---|---|
-| `CLAUDE_SKIP_WRITING_CHECKS=1` | Skips the critic stamp, the phrasing check and the length budget |
-| `CLAUDE_OWN_REPO=1` | Tells the push guard the remote is yours. It denies a merge in a repo it does not recognise as yours, because the owner decides merges, so set this in a repo you own under another account or organisation and the merge goes through |
-| `CLAUDE_ALLOW_TICKET_KEYS=1` | Lets a commit message carry a ticket key |
-
-## Checks
-
-```sh
-python3 plugins/maintain-agent-config/scripts/setup-doctor.py
-claude plugin validate plugins/<name>
-```
-
-The doctor also runs at the end of every deploy. In a session, `/context` shows what is in the
-window, `/doctor` checks the configuration and `/hooks` lists what will fire.
+Restart Claude Code afterwards. The script installs each plugin and runs the health check.
 
 ## Licence
 
