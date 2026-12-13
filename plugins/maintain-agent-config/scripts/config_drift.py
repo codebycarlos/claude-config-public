@@ -29,25 +29,11 @@ WATCHED_GLOBS = (
     "identity.json",
 )
 SKIP_NAMES = {"README.md"}
-# conventions/ belongs to the repos it describes, not to ~/.claude. A hook
-# symlinks it into each checkout, so it is repo-only on purpose.
-SKIP_PREFIXES = ("conventions/", "daemons/", "plugins/")
+# daemons/ installs into LaunchAgents.
+SKIP_PREFIXES = ("daemons/", "plugins/")
 
-# conventions/<repo>/AGENTS.md is not deployed to ~/.claude: it is copied into
-# the checkout it describes, because the @AGENTS.md import in that repo's
-# CLAUDE.md refuses a path outside the project and fails silently. Those copies
-# drift the same way, so they get the same report.
 PRIVATE = REPO.parent / "claude-config-private"
 
-
-def checkouts():
-    """Repo name to its AGENTS.md, from the private half. Empty without it."""
-    try:
-        with open(PRIVATE / "checkouts.json", encoding="utf-8") as fh:
-            return {name: Path(path).expanduser() / "AGENTS.md"
-                    for name, path in json.load(fh).items()}
-    except (OSError, ValueError):
-        return {}
 
 
 def tracked_files():
@@ -165,21 +151,3 @@ def classify(rel):
                 f"either an edit made in place or a deploy that never happened"
                 f"{newer_side(rel)}")
     return f"{rel}: both copies have been edited separately, so merge by hand{newer_side(rel)}"
-
-
-def classify_checkout(name, target):
-    """Drift between conventions/<repo>/AGENTS.md and the copy in the checkout."""
-    rel = f"conventions/{name}/AGENTS.md"
-    repo_now, live_now = read(PRIVATE / rel), read(target)
-    if repo_now is None or not target.parent.is_dir():
-        return None
-    if live_now is None:
-        return f"{name}: AGENTS.md is missing from the checkout, so no rules load there"
-    if repo_now == live_now:
-        return None
-    head = committed(rel, PRIVATE)
-    if live_now == head:
-        return f"{name}: the checkout's AGENTS.md is behind the repo"
-    if repo_now == head:
-        return f"{name}: AGENTS.md was edited in the checkout and is not in the repo"
-    return f"{name}: AGENTS.md differs from the repo on both sides, so merge by hand"

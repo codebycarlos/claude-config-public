@@ -1,5 +1,5 @@
 import type { Register } from 'claude-code'
-import { WATCHED_GLOBS, appHookMarkers, appPluginKeys, classify, classifyCheckout, comparable, report, watched } from './logic'
+import { WATCHED_GLOBS, appHookMarkers, appPluginKeys, classify, comparable, report, watched } from './logic'
 
 /**
  * Compares the config repos with ~/.claude at session start. session.start cannot add
@@ -83,19 +83,5 @@ async function drift($: any): Promise<string | undefined> {
   )
   for (const r of results) if (r) found.push(r)
 
-  let checkouts: Record<string, string> = {}
-  try {
-    checkouts = JSON.parse((await read(`${priv}/checkouts.json`)) ?? '{}')
-  } catch {}
-  for (const [name, dir] of Object.entries(checkouts)) {
-    const target = `${dir.replace(/^~/, home)}/AGENTS.md`
-    const rel = `conventions/${name}/AGENTS.md`
-    const repoNow = await read(`${priv}/${rel}`)
-    if (repoNow === undefined || !(await $.fs.exists(target.replace(/\/AGENTS\.md$/, '')))) continue
-    const liveNow = await read(target)
-    const head = await git(priv, ['show', `HEAD:${rel}`])
-    const r = classifyCheckout(name, repoNow, liveNow, head)
-    if (r) found.push(r)
-  }
   return report(found)
 }

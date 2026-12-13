@@ -3,7 +3,7 @@
 
 Every check here is a mistake this setup has made once, written as a condition
 a script can decide: a rule committed but never deployed, a hook registered at
-a path that does not exist, an AGENTS.md that is a symlink and so never loads,
+a path that does not exist, a plugin whose name differs between folders,
 a sleep hold left on after the session ended. Run it after a deploy and any
 time the setup feels off. A check whose prerequisite is missing on this machine
 (no private half, no chezmoi, no Windows daemons) is skipped rather than failed,
@@ -11,7 +11,7 @@ so the same script works on a colleague's copy.
 
   python3 plugins/maintain-agent-config/scripts/setup-doctor.py            # every check, one line each
   python3 plugins/maintain-agent-config/scripts/setup-doctor.py --quiet    # failures and skips only
-  python3 plugins/maintain-agent-config/scripts/setup-doctor.py --only hooks conventions
+  python3 plugins/maintain-agent-config/scripts/setup-doctor.py --only hooks plugins
 
 Exit status is 1 when any check fails, so a deploy script can stop on it.
 """
@@ -34,7 +34,6 @@ from settings_example import public_example
 HERE = Path(__file__).resolve().parents[3]
 DEFAULT_REPO = HERE if (HERE / ".git").exists() else Path.home() / "Code" / "claude-config-public"
 
-IMPORT_SHIM = b"@AGENTS.md\n"
 VOLATILE_SETTINGS_KEYS = ("model", "effortLevel", "feedbackSurveyState")
 # Paths the deploy copies, so an untracked file matching one of these is a file
 # that will never reach ~/.claude however many times the deploy runs.
@@ -133,9 +132,6 @@ class Ctx:
                 except (OSError, ValueError):
                     pass
         return self._checkouts
-
-    def conventions(self):
-        return sorted(conv for root in self.roots for conv in (root / "conventions").glob("*/AGENTS.md"))
 
     def plugin_dirs(self):
         """Every plugin folder in either half, as (root, name, path)."""
@@ -841,99 +837,11 @@ def name_rules(ctx):
     return problems
 
 
-# --- conventions -------------------------------------------------------------
-
-def default_branch(checkout):
-    head = git(checkout, "symbolic-ref", "-q", "--short", "refs/remotes/origin/HEAD")
-    return head.stdout.strip() if head and head.returncode == 0 else "origin/main"
-
-
-def worktrees(checkout):
-    paths = []
-    for line in git_lines(checkout, "worktree", "list", "--porcelain"):
-        if line.startswith("worktree "):
-            paths.append(Path(line[len("worktree "):]))
-    return paths or [checkout]
-
-
 def need_checkouts(ctx):
     if not ctx.checkouts:
         raise Skip("no checkouts.json in the private half")
     return {n: p for n, p in ctx.checkouts.items() if p.is_dir()}
 
-
-@check("conventions", "each checkout and worktree carries AGENTS.md, the CLAUDE.md shim and agents/")
-def checkout_files(ctx):
-    problems = []
-    for name, checkout in need_checkouts(ctx).items():
-        for tree in worktrees(checkout):
-            label = f"{name}" if tree == checkout else f"{name} worktree {tree.name}"
-            missing = []
-            agents_md = tree / "AGENTS.md"
-            if agents_md.is_symlink():
-                problems.append(f"{label}: AGENTS.md is a symlink, so the import never loads")
-            elif not agents_md.is_file():
-                missing.append("AGENTS.md")
-            try:
-                shim = (tree / "CLAUDE.md").read_bytes()
-            except OSError:
-                shim = None
-            if shim != IMPORT_SHIM:
-                missing.append("CLAUDE.md shim")
-            if not (tree / "agents").exists():
-                missing.append("agents/")
-            if missing:
-                problems.append(f"{label}: no {' or '.join(missing)}")
-    return problems
-
-
-@check("conventions", "each checkout's AGENTS.md matches conventions/")
-def checkout_in_step(ctx):
-    guard = ctx.guard
-    problems = []
-    for name, checkout in need_checkouts(ctx).items():
-        found = guard.classify_checkout(name, checkout / "AGENTS.md")
-        if found:
-            problems.append(found)
-    return problems
-
-
-@check("conventions", "AGENTS.md and agents/ stay out of the checkout's index and its main branch")
-def conventions_untracked(ctx):
-    problems = []
-    for name, checkout in need_checkouts(ctx).items():
-        for rel in ("AGENTS.md", "agents"):
-            ignored = git(checkout, "check-ignore", "-q", rel)
-            if ignored is None or ignored.returncode != 0:
-                problems.append(f"{name}: {rel} is not ignored, so git add -A would stage it")
-        staged = git_lines(checkout, "diff", "--cached", "--name-only", "--", "AGENTS.md", "agents")
-        if staged:
-            problems.append(f"{name}: {', '.join(staged)} is staged and would ride on the next commit")
-        branch = default_branch(checkout)
-        if git_lines(checkout, "ls-tree", "--name-only", branch, "AGENTS.md", "agents"):
-            problems.append(f"{name}: AGENTS.md is tracked on {branch}, so the deploy would overwrite a team file")
-    return problems
-
-
-@check("conventions", "every repo carrying an AGENTS.md is listed in checkouts.json")
-def checkouts_complete(ctx):
-    listed = need_checkouts(ctx)
-    parents = {p.parent for p in listed.values()}
-    known = {tree.resolve() for p in listed.values() for tree in [p, *worktrees(p)]}
-    problems = []
-    for parent in parents:
-        for child in sorted(parent.iterdir()):
-            if not child.is_dir() or not (child / "AGENTS.md").exists() or child.resolve() in known:
-                continue
-            # A file the team tracks on the main branch is theirs, and the deploy
-            # would overwrite it, so it stays out of checkouts.json on purpose.
-            if git_lines(child, "ls-tree", "--name-only", default_branch(child), "AGENTS.md"):
-                continue
-            problems.append(f"{child} has an AGENTS.md that nothing deploys or checks")
-    for conv in ctx.conventions():
-        if conv.parent.name not in ctx.checkouts:
-            problems.append(f"conventions/{conv.parent.name} has no checkouts.json entry")
-    return problems
 
 
 # --- writing -----------------------------------------------------------------

@@ -10,8 +10,8 @@ metadata:
 # Checking the Claude setup
 
 `setup-doctor.py` runs every mistake this setup has made once as a check: a rule
-committed but never deployed, a hook registered at a path that is gone, an AGENTS.md that is a
-symlink and so never loads, a sleep hold that outlived its session. Claude Code's own `/doctor`
+committed but never deployed, a hook registered at a path that is gone, a plugin whose copy differs
+from its folder, a sleep hold that outlived its session. Claude Code's own `/doctor`
 checks the installation and cannot be extended, so this script sits beside it.
 
 ```sh
@@ -35,10 +35,6 @@ false failures. Exit status 1 means at least one check failed.
   plugin fails `claude plugin validate`. A plugin's hooks live in its own `hooks/hooks.json`; the core
   hooks live in `settings.json` in the private half. A plugin whose files changed needs its
   `plugin.json` version bumped, then a deploy and a restart, since plugins load at startup.
-- **conventions**: a checkout or worktree lacks the three files that load its rules, or its
-  `AGENTS.md` is staged or tracked on the main branch. A worktree gets the files on its next
-  session start; a repo carrying an `AGENTS.md` that `checkouts.json` does not list needs an entry
-  or a decision that the team owns that file.
 - **writing**: slopcheck fails its own false-positive test, an instruction file carries a confirmed
   hit, or a miss in the ledger has recurred past the layer meant to stop it. The ledger line names
   the next layer.

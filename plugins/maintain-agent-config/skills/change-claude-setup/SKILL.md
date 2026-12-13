@@ -43,17 +43,8 @@ Every plugin carries what it needs in its own folder and loads it relative to it
 - A helper that two plugins need is copied into each. The duplicate is the accepted price.
 - The root `lib/` stays for the author's own manual commands and for files that belong to no plugin.
 
-The exceptions, which live in the repos and are never deployed to `~/.claude`:
+The exception, which lives in the repos and is never deployed to `~/.claude`:
 
-- `conventions/` belongs to the repos it describes. `deploy-config.py` copies
-  `conventions/<repo>/AGENTS.md` into the checkout as a real file, writes the one-line
-  `CLAUDE.md` that imports it, and links `agents/` beside it.
-  - AGENTS.md has to be a real file: Claude Code refuses an import that resolves outside the
-    project directory, and it does so silently, so a symlink there means the rules never load.
-  - The session-start guard reports a checkout copy that has diverged.
-  - `deploy-config.py` fans the repo's version out to every checkout; `--adopt` pulls a
-    checkout's own edits back in, and refuses a copy that only lags behind.
-  - A SessionStart hook does the same job for a worktree, copying from the main checkout.
 - `daemons/` is in the private half, since its plists carry absolute paths naming a home
   directory. It installs into `~/Library/LaunchAgents` and `/Library/LaunchDaemons`.
 

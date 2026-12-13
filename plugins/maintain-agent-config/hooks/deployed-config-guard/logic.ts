@@ -7,7 +7,7 @@ export const WATCHED_GLOBS = [
   'keybindings.json',
   'identity.json',
 ]
-const SKIP_PREFIXES = ['conventions/', 'daemons/', 'plugins/']
+const SKIP_PREFIXES = ['daemons/', 'plugins/']
 const CLI_MANAGED_KEYS = ['model', 'effortLevel', 'feedbackSurveyState']
 // Hooks an app installs belong to that app, which rewrites them itself. The nodeterm folder is
 // built in; any other app's marker comes from app-hook-markers.json in the private half
@@ -98,16 +98,6 @@ export function classify(rel: string, s: Sides): string | undefined {
     return `${rel}: the deployed copy differs from what is committed, so it is either an edit made in place or a deploy that never happened${newer(s)}`
   }
   return `${rel}: both copies have been edited separately, so merge by hand${newer(s)}`
-}
-
-/** Drift between conventions/<repo>/AGENTS.md and the copy in the checkout. */
-export function classifyCheckout(name: string, repo?: string, live?: string, head?: string | null): string | undefined {
-  if (repo === undefined) return undefined
-  if (live === undefined) return `${name}: AGENTS.md is missing from the checkout, so no rules load there`
-  if (repo === live) return undefined
-  if (live === head) return `${name}: the checkout's AGENTS.md is behind the repo`
-  if (repo === head) return `${name}: AGENTS.md was edited in the checkout and is not in the repo`
-  return `${name}: AGENTS.md differs from the repo on both sides, so merge by hand`
 }
 
 export function report(drift: string[]): string | undefined {

@@ -16,7 +16,6 @@ discards the deployed version.
   python3 plugins/maintain-agent-config/scripts/deploy-config.py            # copy what is safe, report the rest
   python3 plugins/maintain-agent-config/scripts/deploy-config.py --dry-run  # say what it would do
   python3 plugins/maintain-agent-config/scripts/deploy-config.py --force    # also overwrite local edits
-  python3 plugins/maintain-agent-config/scripts/deploy-config.py --adopt    # pull a checkout's AGENTS.md edits back in
 
 Skills, agents, hooks and mods are not copied: they ship as plugins from each
 half's plugins/ folder, which Claude Code installs from the marketplaces named
@@ -77,28 +76,8 @@ GLOBS = ("*.md", "writing-samples/*.md", "hooks/*", "settings.json", "keybinding
 # settings.example.json documents the hook wiring for a reader; the real one
 # lives in the private half, since its hook commands need absolute paths.
 SKIP_NAMES = {"README.md", "settings.example.json"}
-# conventions/ goes into the repos it describes, not under ~/.claude; daemons/
-# installs into LaunchAgents.
-SKIP_PREFIXES = ("conventions/", "daemons/", "plugins/")
-
-# Where each conventions directory belongs. AGENTS.md has to be a real file
-# inside the checkout: the @AGENTS.md import in CLAUDE.md refuses to follow a
-# symlink out of the project, and it fails silently, so the rules simply never
-# load. agents/ stays a symlink, since those files are read on request rather
-# than imported.
-def checkouts():
-    """Repo name to checkout path, from every half. Empty without them."""
-    found = {}
-    for half in halves():
-        try:
-            with open(half / "checkouts.json", encoding="utf-8") as fh:
-                found.update({name: Path(path).expanduser()
-                              for name, path in json.load(fh).items()})
-        except (OSError, ValueError):
-            continue
-    return found
-IMPORT_SHIM = b"@AGENTS.md\n"
-
+# daemons/ installs into LaunchAgents.
+SKIP_PREFIXES = ("daemons/", "plugins/")
 
 # Claude Code writes these into settings.json itself when the author uses /model
 # or /config, so they drift on every session and are not rules. Comparing the
@@ -231,67 +210,6 @@ class Journal:
                 target.unlink(missing_ok=True)
                 shutil.copy2(saved, target)
         return len(self.entries)
-
-
-def worktrees(checkout):
-    """The checkout and every linked worktree, since a session can start in any of them."""
-    try:
-        out = subprocess.run(["git", "-C", str(checkout), "worktree", "list", "--porcelain"],
-                             capture_output=True, text=True, check=True, timeout=30).stdout
-    except (OSError, subprocess.SubprocessError):
-        return [checkout]
-    trees = [Path(line[len("worktree "):]) for line in out.splitlines() if line.startswith("worktree ")]
-    # Tools build in short-lived worktrees named by a 40-character tree hash; a copy left there outlives the worktree.
-    return [t for t in trees if t.is_dir() and ".cache" not in t.parts and not re.fullmatch(r"[0-9a-f]{40}", t.name)] or [checkout]
-
-
-def equip(label, rel, source, tree, args, journal):
-    """Put AGENTS.md, the CLAUDE.md shim and the agents/ link into one tree.
-
-    Returns (copied, skipped, already) as lists and a count, in the shape the
-    summary prints.
-    """
-    copied, skipped, already = [], [], 0
-
-    target = tree / "AGENTS.md"
-    repo_raw, live_raw = read(source), read(target)
-    if repo_raw != live_raw:
-        head = committed(rel)
-        clean = (live_raw is None or live_raw == head
-                 or matches_any_past_version(rel, live_raw))
-        if clean or args.force:
-            copied.append(f"{rel} -> {target}")
-            if not args.dry_run:
-                journal.note(target)
-                target.unlink(missing_ok=True)
-                shutil.copy2(source, target)
-        else:
-            skipped.append(f"{rel} -> {target}")
-    else:
-        already += 1
-
-    shim = tree / "CLAUDE.md"
-    if read(shim) != IMPORT_SHIM:
-        copied.append(f"{label}/CLAUDE.md import shim")
-        if not args.dry_run:
-            journal.note(shim)
-            shim.unlink(missing_ok=True)
-            shim.write_bytes(IMPORT_SHIM)
-    else:
-        already += 1
-
-    link = tree / "agents"
-    # A broken symlink is not `exists()`, and it is the shape left behind
-    # when the conventions move to another directory, so repoint it.
-    if link.is_symlink() and not link.exists():
-        link.unlink()
-    if not link.exists():
-        copied.append(f"{label}/agents symlink")
-        if not args.dry_run:
-            link.symlink_to(source.parent / "agents")
-    else:
-        already += 1
-    return copied, skipped, already
 
 
 def link_account_plugin_instructions(args):
@@ -447,8 +365,6 @@ def main():
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--force", action="store_true",
                     help="overwrite a deployed file that has its own edits")
-    ap.add_argument("--adopt", action="store_true",
-                    help="pull edits made to a checkout's AGENTS.md back into conventions/")
     args = ap.parse_args()
 
     clash = conflicts()
@@ -461,33 +377,6 @@ def main():
 
     copied, skipped, already = [], [], 0
     journal = Journal(args.dry_run)
-
-    if args.adopt:
-        # Only a checkout copy that is nobody's committed version counts as an
-        # edit. One that matches a commit is merely behind, and adopting it
-        # would undo whatever the repo has moved on to.
-        for name, checkout in checkouts().items():
-            rel = f"conventions/{name}/AGENTS.md"
-            source, target = source_root(rel) / rel, checkout / "AGENTS.md"
-            repo_raw, live_raw = read(source), read(target)
-            if live_raw is None or repo_raw == live_raw:
-                already += 1
-                continue
-            if live_raw == committed(rel) or matches_any_past_version(rel, live_raw):
-                skipped.append(f"{name}: the checkout copy is behind, not edited")
-                continue
-            copied.append(f"{target} -> {rel}")
-            if not args.dry_run:
-                source.write_bytes(live_raw)
-        verb = "would adopt" if args.dry_run else "adopted"
-        print(f"{verb} {len(copied)}, already in step {already}, left alone {len(skipped)}")
-        for line in copied:
-            print(f"  {verb.split()[-1]}: {line}")
-        for line in skipped:
-            print(f"  {line}. Run without --adopt to bring it forward.")
-        if copied and not args.dry_run:
-            print("\nUncommitted in the repo now. Commit them there.")
-        return 0
 
     everything = [(REPO, rel) for rel in tracked()]
     for half in halves():
@@ -531,18 +420,6 @@ def main():
                 target.write_bytes(with_live_app_hooks(repo_raw, live_raw))
             else:
                 shutil.copy2(source, target)
-
-    for name, checkout in checkouts().items():
-        rel = f"conventions/{name}/AGENTS.md"
-        source = source_root(rel) / rel
-        if not source.exists() or not checkout.is_dir():
-            continue
-        for tree in worktrees(checkout):
-            label = name if tree == checkout else f"{name} worktree {tree.name}"
-            done, held, same = equip(label, rel, source, tree, args, journal)
-            copied += done
-            skipped += held
-            already += same
 
     verb = "would copy" if args.dry_run else "copied"
     print(f"{verb} {len(copied)}, already in step {already}, left alone {len(skipped)}")
