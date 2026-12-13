@@ -15,8 +15,10 @@ def public_example(settings):
     if str(shown.get("theme", "")).startswith("custom:"):
         del shown["theme"]
     shown.pop("skipDangerousModePermissionPrompt", None)
-    if "WRITING_VOICE_DIR" in (shown.get("env") or {}):
-        shown["env"] = {**shown["env"], "WRITING_VOICE_DIR": "$HOME/path/to/voice-folder"}
+    placeholders = {"WRITING_VOICE_DIR": "$HOME/path/to/voice-folder", "BASTION_USER": "your-username"}
+    env = shown.get("env") or {}
+    if any(key in env for key in placeholders):
+        shown["env"] = {**env, **{key: value for key, value in placeholders.items() if key in env}}
     shown["hooks"] = {event: kept for event, groups in (shown.get("hooks") or {}).items() if (kept := [g for g in groups if not app_installed(g)])}
     return shown
 

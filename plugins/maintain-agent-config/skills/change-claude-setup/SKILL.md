@@ -33,7 +33,7 @@ version changes.
 | `quiet-transcript-display` | public | the quiet transcript display mod |
 | `wrap-typescript-language-server` | public | the language server heap-cap wrapper |
 | `maintain-agent-config` | public | this skill, the health check, the memory guard and the deploy guard |
-| a domain's plugin | that domain's own repo (`claude-config-domain` for Example work) | that domain's skills, guards and rules, loaded only in its folders |
+| a domain's plugin | that domain's own repo, one per domain | that domain's skills, guards and rules, loaded only in its folders |
 
 A plugin that serves one domain belongs in that domain's repo, whether or not its name carries the product.
 

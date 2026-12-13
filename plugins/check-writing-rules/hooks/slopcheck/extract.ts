@@ -14,10 +14,6 @@ export const MESSAGE_SURFACE: Record<string, string> = {
   mcp__claude_ai_Linear__save_diff_comment: 'review',
   mcp__claude_ai_Linear__submit_diff_review: 'review',
   mcp__claude_ai_Linear__save_status_update: 'ticket',
-  'mcp__linear-server__save_comment': 'ticket',
-  'mcp__linear-server__save_diff_comment': 'review',
-  'mcp__linear-server__submit_diff_review': 'review',
-  'mcp__linear-server__save_status_update': 'ticket',
   mcp__claude_ai_Slack__slack_send_message_draft: 'slack',
   mcp__claude_ai_Slack__slack_send_message: 'slack',
   mcp__claude_ai_Slack__slack_schedule_message: 'slack',
@@ -27,6 +23,17 @@ export const MESSAGE_SURFACE: Record<string, string> = {
   'mcp__claude_ai_Notion__notion-create-comment': 'review',
   mcp__claude_ai_Asana_2__asana_create_task_story: 'ticket',
   mcp__claude_ai_Asana_2__asana_create_project_status: 'ticket',
+}
+
+const LINEAR_SERVER_SURFACE: Record<string, string> = {
+  save_comment: 'ticket',
+  save_diff_comment: 'review',
+  submit_diff_review: 'review',
+  save_status_update: 'ticket',
+}
+
+export function surfaceOf(tool: string): string | undefined {
+  return MESSAGE_SURFACE[tool] ?? LINEAR_SERVER_SURFACE[/^mcp__linear[\w-]*__(\w+)$/.exec(tool)?.[1] ?? '']
 }
 
 export const CEILINGS: Record<string, number> = {
@@ -340,7 +347,7 @@ export async function extract(tool: string, input: Record<string, unknown>, io: 
   if (tool === 'Bash') {
     return bashText(String(input.command ?? ''), io)
   }
-  const surface = MESSAGE_SURFACE[tool]
+  const surface = surfaceOf(tool)
   if (!surface) {
     return undefined
   }
@@ -350,7 +357,7 @@ export async function extract(tool: string, input: Record<string, unknown>, io: 
 }
 
 export function isExtracted(tool: string) {
-  return tool === 'Artifact' || tool === 'Bash' || tool in MESSAGE_SURFACE
+  return tool === 'Artifact' || tool === 'Bash' || surfaceOf(tool) !== undefined
 }
 
 export const GH_NO_REPO = /(?:^|[;&|(]\s*|\n\s*)gh\s+(?:pr|issue)\s+\w+(?![^\n]*\s(?:-R|--repo)[\s=])/
