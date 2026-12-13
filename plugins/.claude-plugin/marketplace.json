@@ -48,6 +48,11 @@
       "name": "fix-chrome-extension-connection",
       "source": "./fix-chrome-extension-connection",
       "description": "Claude in Chrome diagnostics: finds why the extension is not connected (host clash, account mismatch, automation-only Chrome), applies the reversible fixes, and adds the fix for each recurring extension error"
+    },
+    {
+      "name": "rules-matcher",
+      "source": "./rules-matcher",
+      "description": "Matches a diff, a command or a ticket against a pack of rule files and says which files a reader has not read since they changed"
     }
   ],
   "description": "The author's public Claude Code plugins: writing, GitHub workflow, PR review, UI design, Zed, transcript display, language-server wrapper, nodeterm and setup maintenance"

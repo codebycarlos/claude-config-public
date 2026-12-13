@@ -1,0 +1,9 @@
+{
+  "name": "rules-matcher",
+  "version": "0.1.0",
+  "description": "Matches a diff, a command or a ticket against the rule files of a rules pack, and says which matched rules a session has not read since they changed. Rule data lives in separate plugins; this one holds only the matching.",
+  "author": {
+    "name": "claude-config"
+  },
+  "types": "./types/index.d.ts"
+}

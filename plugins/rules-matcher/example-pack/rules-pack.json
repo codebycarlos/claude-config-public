@@ -1,0 +1,9 @@
+{
+  "format": 1,
+  "name": "example-rules",
+  "indexes": [
+    { "kind": "diff", "path": "rules/DIFF-INDEX.md", "trigger-column": "Triggers" },
+    { "kind": "command", "path": "rules/COMMAND-INDEX.md", "trigger-column": "Triggers" },
+    { "kind": "ticket", "path": "rules/TICKET-INDEX.md", "trigger-column": "Covers" }
+  ]
+}
