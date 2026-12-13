@@ -57,7 +57,7 @@ When a rule leaves no natural wording, take the alternative it suggests instead 
 bending the sentence around the rule.
 
 Every run that has hits ends with a "Who fixes this" line. A run whose hits are all
-word swaps, and which is big enough to be worth the round trip, goes to a sonnet-worker
+word swaps, and which is big enough to be worth the round trip, goes to a Sonnet subagent
 subagent, as does a rethink in a piece short enough to fit whole in its window. A
 longer rethink, and anything long, stays with the session model. Follow the line
 rather than deciding again.
@@ -1843,7 +1843,7 @@ def so_chain(text):
             yield (start, opening, SO_CHAIN_LABEL, SO_CHAIN_FIX, f"{len(found)} x so")
 
 
-# Who fixes the hits. A word swap is mechanical, so a sonnet-worker subagent can do
+# Who fixes the hits. A word swap is mechanical, so a Sonnet subagent can do
 # it; a hit that needs the sentence rethought has to stay with the session model.
 # Matched against the rule LABEL, so an unrecognised label counts as a word swap.
 JUDGEMENT_LABEL = re.compile(
@@ -1893,7 +1893,7 @@ def route(hits, words, chars=None, dest=DEFAULT_DEST):
                     f"rewrite each sentence against the author's rules, and re-run "
                     f"this command until clean.")
         if chars is not None and chars <= MAX_RETHINK_CHARS_MSG:
-            return (f"Who fixes this: hand it to a sonnet-worker subagent. The hits "
+            return (f"Who fixes this: hand it to a Sonnet subagent. The hits "
                     f"need sentences rethought, but at {chars} characters the whole "
                     f"piece fits in its window. Give it the file path and this "
                     f"output, and tell it to open the file, rewrite each sentence, "
@@ -1909,7 +1909,7 @@ def route(hits, words, chars=None, dest=DEFAULT_DEST):
     if len(hits) < MIN_DELEGATED_HITS or words < MIN_DELEGATED_WORDS:
         return ("Who fixes this: this session. Too small for a subagent "
                 "round trip.")
-    return (f"Who fixes this: hand it to a sonnet-worker subagent. All "
+    return (f"Who fixes this: hand it to a Sonnet subagent. All "
             f"{len(hits)} hits over {words} words are word swaps. Give it the file "
             f"path and this output, and tell it to open the file, rewrite each "
             f"sentence, and re-run this command until clean.")

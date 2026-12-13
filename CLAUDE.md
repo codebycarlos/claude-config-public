@@ -41,11 +41,6 @@ saving anything.
 anything that bills me per call. Claude's own token spend is guarded elsewhere; this covers
 everybody else's meter. A session-start hook puts it in context.
 
-**The `brief-a-subagent` skill (`delegate-to-subagents` plugin)**: how you brief a subagent and what you owe its
-output before pushing or relaying it. Load it before any Agent spawn; the Agent tool refuses a
-spawn until it is loaded. The rules needed before a spawn (parallel work, keeping me posted,
-working with me) arrive at session start from the same plugin.
-
 ## When two of these disagree
 
 A guide may point at another where a reader needs the pointer, but this is the only place the
@@ -65,7 +60,5 @@ order is written down. Highest authority first:
    there, so it rarely meets the writing rules. Where it does, in a commit message or a PR
    description, the repo's convention wins, since the reader is that repo's reviewer.
 
-The `brief-a-subagent` skill and the delegation text never conflict with the others: they point at
-them, so where a source they point at changes, the source wins and they need no edit. `SPENDING.md` governs what you
-run rather than what you write, so it meets none of the files above. It sits under my direct
+`SPENDING.md` governs what you run rather than what you write, so it meets none of the files above. It sits under my direct
 instruction like everything else: if I say run it, run it.

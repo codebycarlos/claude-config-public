@@ -1,0 +1,8 @@
+{
+  "name": "fix-chrome-extension-connection",
+  "version": "1.0.0",
+  "description": "Diagnoses and fixes Claude in Chrome connection failures: host clash with the desktop app, account mismatch, automation-only Chrome, and the other recurring extension errors",
+  "author": {
+    "name": "claude-config"
+  }
+}

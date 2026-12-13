@@ -25,7 +25,6 @@ folder, so you can copy one on its own.
 |---|---|
 | `check-writing-rules` | The writing rules, reply length and phrasing checks, `document-style`, `draft-in-my-voice`, `learn-from-misses`, and the `writing-critic` and `fact-checker` agents |
 | `guard-github-commands` | Guards for commits, branches, pushes, merges and pull request text |
-| `delegate-to-subagents` | Sonnet, Opus, Haiku and web-research workers with model and effort pinned |
 | `maintain-agent-config` | `change-claude-setup`, `check-claude-setup`, the deploy and doctor scripts, the memory guard |
 | `design-ui-mockups` | `design-canvas-mockup`, `match-figma-motion`, a guard against unverified UI claims |
 | `open-diffs-in-zed` | `open-in-zed` and the `open-zed-diff` tool |

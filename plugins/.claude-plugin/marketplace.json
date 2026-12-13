@@ -20,11 +20,6 @@
       "description": "UI and design work: Figma mockups and motion matching, and the UI claim guard"
     },
     {
-      "name": "delegate-to-subagents",
-      "source": "./delegate-to-subagents",
-      "description": "Subagent defaults: the haiku, sonnet, opus and web-research workers, and the model default rewrite"
-    },
-    {
       "name": "open-diffs-in-zed",
       "source": "./open-diffs-in-zed",
       "description": "Open diffs and files in Zed: the open-in-zed skill and the open-zed-diff tool that builds the trees a git range needs"
@@ -48,6 +43,11 @@
       "name": "add-local-instructions",
       "source": "./add-local-instructions",
       "description": "Add your own text to skills and agents of shared plugins"
+    },
+    {
+      "name": "fix-chrome-extension-connection",
+      "source": "./fix-chrome-extension-connection",
+      "description": "Claude in Chrome diagnostics: finds why the extension is not connected (host clash, account mismatch, automation-only Chrome), applies the reversible fixes, and adds the fix for each recurring extension error"
     }
   ],
   "description": "The author's public Claude Code plugins: writing, GitHub workflow, PR review, UI design, subagents, Zed, transcript display, language-server wrapper, nodeterm and setup maintenance"

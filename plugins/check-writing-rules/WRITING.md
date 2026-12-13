@@ -234,7 +234,7 @@ ease 60, the plain English level GOV.UK asks for
   ```
 - Fix each hit by opening the file and rewriting the sentence. A blind search-and-replace passes
   the check and ships a broken sentence. The script's last line says who fixes it, and it depends
-  on `--for`: for a message, a `sonnet-worker` subagent handles a run of word swaps or a rethink
+  on `--for`: for a message, a Sonnet subagent handles a run of word swaps or a rethink
   short enough to hand over, and this session handles the rest; for a document, a `writing-critic`
   subagent handles the rethinks, since a considered artefact wants the writing specialist. Follow
   that line.

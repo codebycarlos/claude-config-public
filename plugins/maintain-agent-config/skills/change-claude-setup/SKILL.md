@@ -25,7 +25,6 @@ version changes.
 | `check-writing-rules` | public | reply and slop checks, voice and document skills, the critic agents |
 | `guard-github-commands` | public | Bash command guards, push, merge and PR-text guards |
 | `design-ui-mockups` | public | mockups, Figma motion, UI proof and previews |
-| `delegate-to-subagents` | public | the Sonnet, Opus and web-research workers, the model default |
 | `open-diffs-in-zed` | public | the open-in-zed skill and the open-zed-diff tool |
 | `quiet-transcript-display` | public | the quiet transcript display mod |
 | `wrap-typescript-language-server` | public | the language server heap-cap wrapper |
