@@ -17,7 +17,10 @@ function failedLine(tool: string, input: unknown, isInterrupted: boolean) {
   return `${tool} ${isInterrupted ? 'interrupted' : 'failed'}${what ? `: ${what}` : ''}`
 }
 
-export const register: Register = on => {
+export const register: Register = (on, options) => {
+  if (options.enabled !== true) {
+    return
+  }
   on('session.start', async ($, e, next) => {
     const result = await next(e)
     const verbose = (await $.config.list()).find(row => row.key === 'verbose')

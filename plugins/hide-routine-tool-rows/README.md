@@ -12,7 +12,7 @@ Folds every tool call in the transcript to one dim line and hides the output und
 ## Install
 
 ```text
-/plugin install hide-routine-tool-rows --marketplace codebycarlos/claude-config-public
+/plugin install hide-routine-tool-rows --marketplace <owner>/claude-config-public
 ```
 
 ## Try it
