@@ -57,7 +57,7 @@ When a rule leaves no natural wording, take the alternative it suggests instead 
 bending the sentence around the rule.
 
 Every run that has hits ends with a "Who fixes this" line. A run whose hits are all
-word swaps, and which is big enough to be worth the round trip, goes to a Sonnet subagent
+word swaps, and which is big enough to be worth the round trip, goes to a subagent
 subagent, as does a rethink in a piece short enough to fit whole in its window. A
 longer rethink, and anything long, stays with the session model. Follow the line
 rather than deciding again.
@@ -1843,7 +1843,7 @@ def so_chain(text):
             yield (start, opening, SO_CHAIN_LABEL, SO_CHAIN_FIX, f"{len(found)} x so")
 
 
-# Who fixes the hits. A word swap is mechanical, so a Sonnet subagent can do
+# Who fixes the hits. A word swap is mechanical, so a subagent can do
 # it; a hit that needs the sentence rethought has to stay with the session model.
 # Matched against the rule LABEL, so an unrecognised label counts as a word swap.
 JUDGEMENT_LABEL = re.compile(
@@ -1869,7 +1869,7 @@ MSG_DESTS = {"chat", "slack", "commit"}
 ALL_DESTS = sorted(DOC_DESTS | MSG_DESTS)
 DEFAULT_DEST = "chat"
 # A rethink in a message goes to a smaller model up to this length: the whole piece is
-# the context, and sonnet holds a few thousand characters without strain. Past it, a
+# the context, and a subagent holds a few thousand characters without strain. Past it, a
 # reshape needs the whole thing held at once, so it stays with the session model.
 # Measured against past replies: rethink-triggering replies run long (median ~1700
 # chars), so a tight cap barely delegates any of them; 3000 covers most while leaving
@@ -1893,7 +1893,7 @@ def route(hits, words, chars=None, dest=DEFAULT_DEST):
                     f"rewrite each sentence against the author's rules, and re-run "
                     f"this command until clean.")
         if chars is not None and chars <= MAX_RETHINK_CHARS_MSG:
-            return (f"Who fixes this: hand it to a Sonnet subagent. The hits "
+            return (f"Who fixes this: hand it to a subagent. The hits "
                     f"need sentences rethought, but at {chars} characters the whole "
                     f"piece fits in its window. Give it the file path and this "
                     f"output, and tell it to open the file, rewrite each sentence, "
@@ -1909,7 +1909,7 @@ def route(hits, words, chars=None, dest=DEFAULT_DEST):
     if len(hits) < MIN_DELEGATED_HITS or words < MIN_DELEGATED_WORDS:
         return ("Who fixes this: this session. Too small for a subagent "
                 "round trip.")
-    return (f"Who fixes this: hand it to a Sonnet subagent. All "
+    return (f"Who fixes this: hand it to a subagent. All "
             f"{len(hits)} hits over {words} words are word swaps. Give it the file "
             f"path and this output, and tell it to open the file, rewrite each "
             f"sentence, and re-run this command until clean.")

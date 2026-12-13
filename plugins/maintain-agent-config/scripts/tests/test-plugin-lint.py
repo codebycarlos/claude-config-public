@@ -90,4 +90,18 @@ with tempfile.TemporaryDirectory() as tmp:
     plugins, _ = lint.collect(dirs, ignore=frozenset({"beta"}))
     check("an ignored plugin is not found", "beta" in plugins, False)
 
+    mroot = base / "plugins" / "gamma"
+    (mroot / ".claude-plugin").mkdir(parents=True)
+    (mroot / ".claude-plugin" / "plugin.json").write_text(json.dumps({"name": "gamma"}))
+    (mroot / "agents").mkdir()
+    (mroot / "models.json").write_text(json.dumps({"default": "claude-sonnet-5-5"}))
+    (mroot / "agents" / "a.md").write_text("---\nname: a\nmodel: claude-sonnet-5-5\n---\nDo the work.\n")
+    check("a matching pin and models.json pass", [k for k in lint.model_hits({"gamma": mroot})], [])
+    (mroot / "agents" / "a.md").write_text("---\nname: a\nmodel: sonnet\n---\nDo the work.\n")
+    check("a differing pin is flagged", ("model-pin", "gamma", "", "agents/a.md") in lint.model_hits({"gamma": mroot}), True)
+    (mroot / "agents" / "a.md").write_text("---\nname: a\nmodel: claude-sonnet-5-5\n---\nRun this on a Sonnet subagent.\n")
+    check("a bare model name in prose is flagged", ("model-name", "gamma", "", "agents/a.md") in lint.model_hits({"gamma": mroot}), True)
+    (mroot / "agents" / "a.md").write_text("---\nname: a\nmodel: claude-sonnet-5-5\n---\nPass claude-haiku-5-5 here.\n")
+    check("a full model id outside models.json is flagged", ("model-name", "gamma", "", "agents/a.md") in lint.model_hits({"gamma": mroot}), True)
+
 sys.exit(1 if failed else 0)

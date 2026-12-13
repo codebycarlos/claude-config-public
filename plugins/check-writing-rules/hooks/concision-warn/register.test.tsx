@@ -16,7 +16,7 @@ async function setup($: any, on: any, world: World = {}) {
   on('tool.register', () => ({ value: { tool: 'mcp__check-writing-rules__slopcheck' } }))
   on('env.get', (_: any, e: any) => ({ value: e.name === 'HOME' ? HOME : undefined }))
   on('clock.now', () => ({ value: 1_000_000_000_000 }))
-  on('fs.read', (_: any, e: any) => (e.path in files ? { value: files[e.path]! } : { deny: 'ENOENT' }))
+  on('fs.read', (_: any, e: any) => (e.path.endsWith('/models.json') ? { value: '{"grader":"test-grader-model"}' } : e.path in files ? { value: files[e.path]! } : { deny: 'ENOENT' }))
   on('fs.write', (_: any, e: any) => {
     seen.written[e.path] = e.text
     return { value: undefined }
@@ -36,11 +36,11 @@ async function setup($: any, on: any, world: World = {}) {
 
 const write = ($: any, path: string): Promise<any> => $.tool.call({ tool: 'Write', file_path: path, content: 'x' })
 
-test('prose over the size floor is graded on Haiku and a grounded line comes back as context', async ($, on) => {
+test('prose over the size floor is graded and a grounded line comes back as context', async ($, on) => {
   const seen = await setup($, on, { answer: 'Cut "The cat sat on the mat" as filler.\nCut "nothing in the text here" for padding.' })
   const out = await write($, '/w/a.md')
   expect(seen.ran.length).toBe(1)
-  expect(seen.ran[0]).toContain('claude-haiku-4-5')
+  expect(seen.ran[0]).toContain('test-grader-model')
   expect(seen.stdin[0]).toContain('<text>\n' + PROSE)
   expect(out.context?.[0]).toContain('Concision check on a.md')
   expect(out.context?.[0]).toContain('The cat sat on the mat')

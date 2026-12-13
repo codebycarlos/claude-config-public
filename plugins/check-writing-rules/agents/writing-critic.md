@@ -1,7 +1,7 @@
 ---
 name: writing-critic
 description: Critiques or fixes a draft against the author's writing rules, including slopcheck hits. Use for a fresh-context read of any draft (chat reply, document, PR text, Slack message) or for a batch of slopcheck fixes.
-model: sonnet
+model: claude-sonnet-5-5
 effort: low
 ---
 

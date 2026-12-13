@@ -1,5 +1,4 @@
 // Port of concision-warn.py: grade prose Claude just wrote and say what to cut.
-export const MODEL = 'claude-haiku-4-5'
 export const MIN_WORDS = 120 // below this there is nothing to cut
 export const MAX_CHECKS_PER_FILE = 2 // per burst, see COOLDOWN
 export const COOLDOWN_MS = 900_000 // before a file becomes checkable again
@@ -55,12 +54,12 @@ and a separate script owns it. No preamble, no praise, no closing line.
 <text>
 `
 
-export const CLAUDE_ARGV = [
-  'claude', '-p', '--model', MODEL,
+export const claudeArgv = (model: string) => [
+  'claude', '-p', '--model', model,
   // Every spawn otherwise boots the connector fleet: 48-72s a call against 10s without it.
   '--strict-mcp-config', '--mcp-config', '{"mcpServers":{}}',
   // Without these each call loads ~36k tokens of instructions, reruns every Stop hook and
-  // leaves a transcript. Thinking stays off, or the bare prompt makes Haiku think for 79s.
+  // leaves a transcript. Thinking stays off, or the bare prompt makes the grader think for 79s.
   '--no-session-persistence', '--setting-sources', '', '--tools', '',
   '--disable-slash-commands', '--settings', '{"alwaysThinkingEnabled":false}',
   '--system-prompt', 'You grade text. Follow the instructions exactly.',

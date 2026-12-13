@@ -51,6 +51,6 @@ Link the approved row of the canvas from the plan. The user approves the plan.
 
 ## 3. Build
 
-Hand the plan and the canvas link to a smaller model, such as a Sonnet agent. When it
+Hand the plan and the canvas link to a smaller model: the `builder` model in this plugin's `models.json`. When it
 finishes, compare the running build against the approved row, and send any differences
 back to the same agent.

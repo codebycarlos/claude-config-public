@@ -2,7 +2,7 @@
 name: check-claude-setup
 description: Runs the health check over the Claude configuration and says what each failure means. Use after deploying a config change, when a hook, skill or rule seems not to load, when the session-start guard says the config is out of step, or when asked whether the setup is healthy or to check it for regressions. Changing the configuration itself is the change-claude-setup skill.
 context: fork
-model: sonnet
+model: claude-sonnet-5-5
 metadata:
   version: "2.0.2"
 ---

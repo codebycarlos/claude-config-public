@@ -137,7 +137,7 @@ A running session loaded its hook paths at startup, so a hook file that disappea
 prompt in that session, whatever `settings.json` says now. The order below keeps it working:
 
 1. Install the replacement and confirm it loads in a fresh session
-   (`claude -p --plugin-dir <plugin dir> --model sonnet "List your skills and agents."`) before
+   (`claude -p --plugin-dir <plugin dir> --model <probe model from this plugin's `models.json`> "List your skills and agents."`) before
    removing what it replaces.
 2. Update the `settings.json` entry in the same step as the replacement goes live: enable the
    plugin, disable the old one and drop the hook entries the plugin now carries.
@@ -147,7 +147,7 @@ prompt in that session, whatever `settings.json` says now. The order below keeps
    a repo, run `git rm --cached` and add a line to `.git/info/exclude`, which leaves the file on disk until
    that cleanup.
 4. Finish by checking that every hook path in `settings.json` exists and that a fresh
-   `claude -p --model sonnet "Reply with the single word OK."` answers.
+   `claude -p --model <probe model from this plugin's `models.json`> "Reply with the single word OK."` answers.
 6. A change is not done at "staged" or "committed": it is deployed, committed and pushed in the same turn, and a brief for a subagent that touches either config repo says "commit and push". A deploy health check that fails "committed and pushed" means push now. This overrides any line saying pushing is the author's call.
 7. `deploy-config.py` copies git-tracked files only, so `git add` a new hook, script or skill before deploying, or it stays undeployed with no warning. `settings.json` lives in the private repo, whose tracked copy carries the absolute hook paths; the public repo has only `settings.example.json`. Never put Claude configuration in the chezmoi dotfiles repo (`.claude` is in its `.chezmoiignore`): a stale copy there overwrites the live config on `chezmoi apply`.
 8. When a message says a breakage is already patched, check that the patch works (paths resolve, a fresh prompt answers) and carry on from there. Roll back only when the author asks or the patch fails, since a rollback undoes the migration's live progress.

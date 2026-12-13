@@ -1,6 +1,6 @@
 import type { Register } from 'claude-code'
 import {
-  CLAUDE_ARGV, PROMPT, STATE_PATH, TIMEOUT_MS, eligible, groundedLines, note, plan, sha16, trim,
+  PROMPT, STATE_PATH, TIMEOUT_MS, eligible, groundedLines, note, plan, sha16, trim, claudeArgv,
   type State,
 } from './logic'
 
@@ -28,7 +28,8 @@ export const register: Register = on => {
       if (!decided.run) {
         return ran
       }
-      const result = await $.process.run([...CLAUDE_ARGV], { stdin: PROMPT + body + '\n</text>', timeoutMs: TIMEOUT_MS })
+      const model = JSON.parse(await $.fs.read(`${$.plugin.root}/models.json`)).grader
+      const result = await $.process.run(claudeArgv(model), { stdin: PROMPT + body + '\n</text>', timeoutMs: TIMEOUT_MS })
       const lines = groundedLines(result.stdout, body)
       state[path] = { digest, count: decided.count + 1, last: now / 1000, lines }
       await $.fs.write(statePath, JSON.stringify(trim(state)))

@@ -24,6 +24,9 @@ CODE_EXT = {".py", ".ts", ".tsx", ".js", ".mjs", ".sh", ".json", ".ps1", ".cs"}
 COPY_EXT = {".py", ".ts", ".tsx", ".js", ".sh", ".json", ".md"}
 RESERVED_PREFIXES = ("claude-", "anthropic-", "anthropics-", "cc-plugin-")
 MIN_COPY_CHARS = 500
+MODEL_WORD = re.compile(r"(?<![\w-])(sonnet|haiku|opus|fable)(?![\w-])|claude-(?:sonnet|haiku|opus|fable)-[\w.-]+", re.IGNORECASE)
+MODEL_SKIP_PARTS = {"writing-samples"}
+FRONTMATTER_MODEL = re.compile(r"^model:[ \t]*(.*?)[ \t]*$", re.MULTILINE)
 
 
 def is_plugin_dir(entry):
@@ -108,6 +111,44 @@ def name_hits(plugins):
     return counts
 
 
+def load_models(root):
+    try:
+        data = json.loads((root / "models.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    return data if isinstance(data, dict) else None
+
+
+def frontmatter_files(root):
+    """Agent and skill files of a plugin, with the value of their frontmatter `model:` line (None if absent)."""
+    for folder, pattern in (("agents", "*.md"), ("skills", "*/SKILL.md")):
+        for path in sorted((root / folder).glob(pattern)):
+            text = read_text(path)
+            head = text.split("---", 2)[1] if text.startswith("---") and text.count("---") >= 2 else ""
+            found = FRONTMATTER_MODEL.search(head)
+            yield path, (found.group(1).strip("\"'") if found else None)
+
+
+def model_hits(plugins):
+    """A model named outside models.json, and a frontmatter pin that differs from the plugin's default."""
+    counts = collections.Counter()
+    for name, root in plugins.items():
+        models = load_models(root)
+        default = (models or {}).get("default")
+        for path, value in frontmatter_files(root):
+            if value is not None and value != default:
+                counts[("model-pin", name, "", str(path.relative_to(root)))] += 1
+        for path in walk_files(root):
+            if path.name == "models.json" or path.suffix not in COPY_EXT or MODEL_SKIP_PARTS & set(path.parts):
+                continue
+            for line in read_text(path).splitlines():
+                if line.startswith("model:") and path.suffix == ".md":
+                    continue
+                if MODEL_WORD.search(line):
+                    counts[("model-name", name, "", str(path.relative_to(root)))] += 1
+    return counts
+
+
 def copied_files(plugins):
     seen = collections.defaultdict(list)
     for name, root in plugins.items():
@@ -187,7 +228,7 @@ def graph_problems(plugins):
 def collect(plugin_dirs, allowed=frozenset(), ignore=frozenset(), exempt=()):
     plugins = find_plugins(plugin_dirs, ignore)
     counts = collections.Counter()
-    for found in (name_hits(plugins), copied_files(plugins), classic_hooks(plugins, allowed)):
+    for found in (name_hits(plugins), copied_files(plugins), classic_hooks(plugins, allowed), model_hits(plugins)):
         counts.update(found)
     declared = {name: set(declared_dependencies(root)) for name, root in plugins.items()}
     for key in list(counts):
