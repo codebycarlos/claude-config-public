@@ -59,14 +59,13 @@ The exceptions, which live in the repos and are never deployed to `~/.claude`:
 Before adding a file or an `@` line, read the README's "How the pieces fit" table. It lists every
 file, what pulls it in, and how many tokens it uses. The three that catch people: an `@` line
 puts the whole file in every request with no lazy variant, an import resolving outside the project
-directory is dropped silently. A skill is the lazy alternative, because only its description is
-always loaded.
+directory is dropped silently.
 
 ## What a change is for
 
 `GOALS.md` at the repo root lists the aims the setup serves, each with the evidence behind it.
 Before proposing a change, read it and name the aim the change serves and the aim it could
-work against. A change that serves no aim there adds the aim first, or stays out.
+work against.
 
 ## Where a rule goes
 
@@ -117,14 +116,13 @@ labels are registered with launchd.
    skill does and when to use it, because the model chooses the skill from that text alone.
    Sources: the Agent Skills best practices
    (https://platform.claude.com/docs/en/agents-and-tools/agent-skills/best-practices) and the
-   plugins reference (https://code.claude.com/docs/en/plugins-reference). The ai-marketplace
-   repo's `CLAUDE.md` holds the same rule on purpose, so the two copies change together.
+   plugins reference (https://code.claude.com/docs/en/plugins-reference).
 2. Deploy it: `python3 ~/Code/claude-config/plugins/maintain-agent-config/scripts/deploy-config.py`. That copies only what is
    safe, reports anything it left alone, registers the marketplaces, installs or updates every
    enabled plugin, and never removes a file from `~/.claude/hooks`, `~/.claude/scripts` or
    `~/.claude/lib`, and restores what it changed if a hook path in `settings.json` is missing
    afterwards. Never
-   `cp -R` the tree, which overwrites edits made in place.
+   `cp -R` the tree.
 3. Restart the session, or start a new one. Skills, hooks and instruction files are read at
    startup, so an edit does not apply to the session that made it.
 4. Commit. A hook rejects a commit message carrying a ticket key, since these commits are not
@@ -149,7 +147,7 @@ prompt in that session, whatever `settings.json` says now. The order below keeps
    that cleanup.
 4. Finish by checking that every hook path in `settings.json` exists and that a fresh
    `claude -p --model sonnet "Reply with the single word OK."` answers.
-6. A change is not done at "staged" or "committed": it is deployed, committed and pushed in the same turn, and a brief for a subagent that touches either config repo says "commit and push". Never end a turn asking whether to push a config commit. A deploy health check that fails "committed and pushed" means push now. This overrides any line saying pushing is the author's call.
+6. A change is not done at "staged" or "committed": it is deployed, committed and pushed in the same turn, and a brief for a subagent that touches either config repo says "commit and push". A deploy health check that fails "committed and pushed" means push now. This overrides any line saying pushing is the author's call.
 7. `deploy-config.py` copies git-tracked files only, so `git add` a new hook, script or skill before deploying, or it stays undeployed with no warning. `settings.json` lives in the private repo, whose tracked copy carries the absolute hook paths; the public repo has only `settings.example.json`. Never put Claude configuration in the chezmoi dotfiles repo (`.claude` is in its `.chezmoiignore`): a stale copy there overwrites the live config on `chezmoi apply`.
 8. When a message says a breakage is already patched, check that the patch works (paths resolve, a fresh prompt answers) and carry on from there. Roll back only when the author asks or the patch fails, since a rollback undoes the migration's live progress.
 
@@ -165,7 +163,7 @@ what it says:
   it, commit it when it is right.
 - **"both copies have been edited separately"**: the two versions each hold something the other
   does not. This is a content decision and not a mechanical one, so **do not pick a side**. Show
-  the author the difference and ask. The deploy script refuses these by design.
+  the author the difference and ask.
 
 `--force` discards the deployed version. Deploying the author's own committed setup fix with `--force` needs no ask. For any edit that exists only in the deployed copy, show the author the difference first.
 
