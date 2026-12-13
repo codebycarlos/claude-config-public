@@ -1,6 +1,6 @@
 {
   "name": "open-diffs-in-zed",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Open diffs and files in Zed: the open-in-zed skill and the open-zed-diff tool that builds the trees a git range needs",
   "author": {
     "name": "claude-config-public"
