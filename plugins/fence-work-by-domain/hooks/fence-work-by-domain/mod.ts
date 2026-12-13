@@ -7,6 +7,7 @@ import type { Register } from 'claude-code'
 import { UNOWNED, discover, pick } from './domains'
 import { bashWrites, mcpWrite, verdict } from './guard'
 import type { Io } from './guard'
+import { hints } from './hints'
 import { readOwnership, readPolicy } from './policy'
 import { dirname, basename, isAbs, join, normpath } from './posix'
 
@@ -115,7 +116,7 @@ async function writes(io: Io, tool: string, input: Record<string, unknown>, cwd:
  * The domain name when the call crosses the fence, UNKNOWN when it writes and the declarations
  * cannot be used, or false when it stays inside. A call that writes nothing never crosses.
  */
-export async function crosses($: Engine, e: Record<string, unknown>): Promise<string | false> {
+export async function crosses($: Engine, e: Record<string, unknown>, notes?: string[]): Promise<string | false> {
   if ((await $.env.get('CLAUDE_DOMAIN_OVERRIDE')) === '1') return false
   const cwd: string = await $.session.cwd()
   const start: string = (await $.env.get('CLAUDE_PROJECT_DIR')) || (await $.session.root()) || cwd
@@ -124,6 +125,8 @@ export async function crosses($: Engine, e: Record<string, unknown>): Promise<st
   const { tool: _tool, tool_use_id: _id, ...input } = e
   const found = await discover($)
   for (const problem of found.problems) noteOnce($, `Domain guard leaves one declaration out: ${problem}`)
+  const wantsNotes = notes !== undefined ? !found.failure : false
+  if (wantsNotes) notes!.push(...(await hints(io, found.declarations, tool, input, cwd, start)))
   const chosen = found.failure ? { problem: found.failure } : await pick(io, found.declarations, start)
   if ('problem' in chosen) {
     if (!(await writes(io, tool, input, cwd))) return false
@@ -185,10 +188,12 @@ export function domainGuard(on: Parameters<Register>[0]): void {
   // The call runs and the warning rides on its result. A call a plugin issues (`$.tool.call`) shows
   // its issuer no context, so a crossing one is refused outright.
   on('tool.call', { tool: TOOLS } as never, (async ($: Engine, e: Record<string, unknown>, next: any) => {
-    const name = await crosses($, e)
+    const notes: string[] = []
+    const name = await crosses($, e, notes)
     const origin = next?.origin?.plugin
     if (origin && origin !== 'engine') return name ? { deny: MOD_CALL } : next(e)
-    const ran = await next(e)
+    let ran = await next(e)
+    for (const note of notes) ran = withContext(ran, note)
     if (!name) return ran
     const { tool, tool_use_id: _id, ...input } = e
     return withContext(ran, warning(String(tool), name, input))

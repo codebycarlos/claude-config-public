@@ -21,6 +21,8 @@ Only `folders` is required. Every list holds strings.
 | `neutral_starts` | paths | start folders no domain owns that carry no warning |
 | `deny_unowned_start` | `true` | opts in to a warning on writes from a session started in a folder no domain owns, outside scratch and outside the session's own start folder. Absent or `false` leaves such a session unguarded, and `false` in one declaration never cancels another's `true`. Nothing is blocked either way |
 | `policy` | an object | the domain's own rules for other plugins to read: branch names, commits, merging, pushing, the workflow and the writing checker. Every key is optional and absent means no rule. See "Policy" below |
+| `guide` | a path, `~` allowed | the domain's ways-of-working document. A session that started outside the domain and works in its folders is pointed at it once. See "Guide and forbidden commands" |
+| `forbidden_commands` | a list of `{ "pattern", "reason" }` | shell commands that warn with the reason when run in the domain. `pattern` is a regex tested against the whole command |
 | `plugins` | `name@marketplace` strings | plugins the domain's own tooling enables for sessions started in it. The guard does not read the list |
 | `ticket_prefixes` | ticket-key prefixes | the domain's tracker keys, for that domain's own plugins. The guard does not read the list: put a key pattern that should fence in `terms` |
 
@@ -80,6 +82,24 @@ The reader is `readPolicy($)` in `hooks/fence-work-by-domain/policy.ts` of this 
 Another installed plugin cannot import the reader, so the plugin also registers a tool. Call `mcp__fence-work-by-domain__policy` with no input through `$.tool.call`. It returns the policy as a JSON string: the owning domain's, or `{}` for a session in no domain. A plugin that finds the tool missing treats it as an empty policy.
 
 A plugin that should act only in its own domain calls `mcp__fence-work-by-domain__owns` with `{ "plugin": "name@marketplace" }`. It returns `{"declared": ..., "owned": ...}` as a JSON string: `declared` says some domain lists the plugin in `plugins`, and `owned` says the domain that owns the session's start folder lists it. A plugin that is declared and not owned has no business in this session. One that is not declared, or a missing tool, means no domain claims it, so it acts as before.
+
+## Guide and forbidden commands
+
+Both keys are optional, and a declaration that sets neither says nothing extra. Both add a note after the call and block nothing.
+
+```json
+{
+  "folders": ["~/Code/acme"],
+  "guide": "~/Code/acme/docs/ways-of-working/AGENTS.md",
+  "forbidden_commands": [
+    { "pattern": "\\bgit\\s+push\\b[^;&|]*\\bmain\\b", "reason": "Branches reach main through the merge queue." }
+  ]
+}
+```
+
+- **Guide:** a call whose folder or file path is in the domain, from a session that started outside it, adds one line pointing at the guide. It appears once for each domain in a session. A session that started in the domain gets nothing, since its own instructions already load the guide.
+- **Forbidden commands:** a Bash command that matches a pattern warns with its reason when the session started in the domain or the command runs in the domain's folders. A pattern that is not a valid regex, and an entry with no reason, add no rule.
+- **Where they apply:** a shared declaration may not set either key. `CLAUDE_DOMAIN_OVERRIDE=1` silences them with the rest of the guard.
 
 ## An example with two domains
 

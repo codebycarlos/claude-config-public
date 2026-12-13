@@ -13,7 +13,7 @@ type Engine = any
 export type Declaration = { plugin: string; name: string; precedence: number; data: Record<string, unknown>; shared?: boolean }
 
 const SHARED_KEYS = ['neutral_servers', 'neutral_folders', 'neutral_repos', 'neutral_starts']
-const OWNING_KEYS = ['folders', 'scratch', 'repos', 'servers', 'terms', 'plugins', 'policy']
+const OWNING_KEYS = ['folders', 'scratch', 'repos', 'servers', 'terms', 'plugins', 'policy', 'guide', 'forbidden_commands']
 
 /** `problems` lists the declarations left out because they cannot be used; `failure` means the declarations cannot be found at all. */
 export type Found = { declarations: Declaration[]; problems: string[]; failure?: string }

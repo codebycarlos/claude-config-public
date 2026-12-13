@@ -390,3 +390,18 @@ test('the policy tool is registered when the session starts', async ($, on) => {
   await $.session.start({ cwd: `${ROOT}/acme` })
   expect(registered).toContain('policy')
 })
+
+const FORBIDS = withRoot(JSON.stringify({ ...SPEC, terms: ['\\bacme\\b'], guide: `@ROOT@/acme/GUIDE.md`, forbidden_commands: [{ pattern: '\\bgh\\s+pr\\s+create\\b', reason: 'No pull requests here.' }] }))
+
+test('a command the domain forbids runs and the agent reads the reason', async ($, on) => {
+  machine(on, {}, false, FORBIDS)
+  const out = await run($, 'Bash', { command: 'gh pr create --fill' })
+  expect(out.deny).toBeUndefined()
+  expect(warnings(out).some((w: string) => w.includes('No pull requests here.'))).toBe(true)
+})
+
+test('a command that is not forbidden carries no forbidden-command warning', async ($, on) => {
+  machine(on, {}, false, FORBIDS)
+  const out = await run($, 'Bash', { command: 'git status' })
+  expect(warnings(out).some((w: string) => w.includes('No pull requests here.'))).toBe(false)
+})
