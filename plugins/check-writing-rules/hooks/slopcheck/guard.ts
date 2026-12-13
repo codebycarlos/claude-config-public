@@ -186,6 +186,34 @@ export async function guard($: Dollar, e: Event, cwd: string | undefined, memo: 
   return undefined
 }
 
+const PROBE_HEAD = [
+  'import importlib.util, sys',
+  'spec = importlib.util.spec_from_file_location("slopcheck", sys.argv[1])',
+  'module = importlib.util.module_from_spec(spec)',
+  'spec.loader.exec_module(module)',
+  'target = sys.argv[2]',
+  'text = sys.stdin.read() if target == "-" else open(target, encoding="utf-8").read()',
+]
+
+const OUTWARD_PROBE = [
+  ...PROBE_HEAD,
+  'for rows in (module.scan(text, module.OUTWARD_ONLY), module.bare_section_refs(text)):',
+  '    for _, line, label, _, matched in rows:',
+  '        print(f"{label}: {matched!r} in {line!r}")',
+  '        sys.exit(0)',
+].join('\n')
+
+const CONFIRMED_PROBE = [
+  'import json',
+  ...PROBE_HEAD,
+  'hits = module.confirmed_hits(text)',
+  'if hits:',
+  '    _l, _line, label, fix, matched = hits[0]',
+  '    print(json.dumps({"label": label, "fix": fix, "matched": matched}))',
+].join('\n')
+
+const PROBES: Record<string, string> = { outward: OUTWARD_PROBE, confirmed: CONFIRMED_PROBE }
+
 export async function runScripts($: Dollar, input: Event) {
   const hasText = typeof input.text === 'string' && input.text !== ''
   const hasFile = typeof input.file === 'string' && input.file !== ''
@@ -196,6 +224,19 @@ export async function runScripts($: Dollar, input: Event) {
   const stdin = hasFile ? undefined : String(input.text)
   const dest = typeof input.for === 'string' && input.for ? input.for : 'chat'
   const own = $.plugin.root + '/hooks/lib/'
+  const mode = typeof input.mode === 'string' && input.mode ? input.mode : 'report'
+  if (mode !== 'report') {
+    const probe = PROBES[mode]
+    if (!probe) {
+      return { text: 'Unknown mode: ' + mode + '. Use report, outward or confirmed.', isError: true }
+    }
+    const ran = await $.process.run(['python3', '-I', '-c', probe, own + 'slopcheck.py', target], { stdin, timeoutMs: 20000 })
+    if (ran.exitCode !== 0) {
+      return { text: 'slopcheck ' + mode + ' probe failed (exit ' + ran.exitCode + '): ' + ran.stderr.trim(), isError: true }
+    }
+
+    return { text: ran.stdout.trim(), isError: false }
+  }
   const [slop, read] = await Promise.all([
     $.process.run(['python3', own + 'slopcheck.py', '--for', dest, target], { stdin, timeoutMs: 120000 }),
     $.process.run(['python3', own + 'readability.py', target], { stdin, timeoutMs: 60000 }),

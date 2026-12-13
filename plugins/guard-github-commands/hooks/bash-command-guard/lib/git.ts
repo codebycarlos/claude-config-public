@@ -1,4 +1,5 @@
 import { basename, gitRuns, type GitRun } from '../../bash-command-common/shell'
+import { askSlopcheck } from '../../bash-command-common/slopcheck-tool'
 import type { Check, Ctx, Outcome } from '../../bash-command-common/types'
 
 const AGENT_NAMES = 'anthropic|claude|codex|copilot|cursor|gemini|openai'
@@ -273,8 +274,7 @@ async function foldProblem(ctx: Ctx, segment: string[], tokens: string[]) {
 
 async function dogfoodProblem(ctx: Ctx) {
   const top = await ctx.git(ctx.cwd, 'rev-parse', '--show-toplevel')
-  const slopcheck = `${ctx.pluginRoot}/scripts/slopcheck.py`
-  if (!top || !CONFIG_REPOS.includes(basename(top)) || !(await ctx.exists(slopcheck))) {
+  if (!top || !CONFIG_REPOS.includes(basename(top))) {
     return undefined
   }
   const names = ((await ctx.git(top, 'diff', '--cached', '--name-only', '--diff-filter=ACM')) ?? '').split('\n').filter(n => n.trim().endsWith('.md'))
@@ -284,9 +284,12 @@ async function dogfoodProblem(ctx: Ctx) {
     if (!(await ctx.exists(path))) {
       continue
     }
-    const out = await ctx.run(['python3', slopcheck, path], { timeoutMs: 30000 })
+    const answer = await askSlopcheck(ctx.callTool, { file: path })
+    if ('problem' in answer) {
+      return answer.problem
+    }
     let inside = false
-    for (const line of (out?.stdout ?? '').split('\n')) {
+    for (const line of answer.text.split('\n')) {
       if (line.includes('CONFIRMED') && line.includes('fix these')) {
         inside = true
       } else if (inside) {

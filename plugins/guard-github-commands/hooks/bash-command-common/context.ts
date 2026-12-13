@@ -33,6 +33,7 @@ export function registerBash(on: Parameters<Register>[0], checks: Check[]) {
           return null
         }
       },
+      callTool: (input: Record<string, unknown>) => $.tool.call(input),
       read: async (path: string, options?: { offset?: number; length?: number }) => {
         try {
           return await $.fs.read(path, { ...options, as: 'text' })

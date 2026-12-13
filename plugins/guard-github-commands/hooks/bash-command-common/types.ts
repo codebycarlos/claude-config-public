@@ -13,6 +13,7 @@ export type Ctx = {
   env: Record<string, string | undefined>
   git: (dir: string, ...args: string[]) => Promise<string | null>
   run: (argv: readonly string[], init?: { cwd?: string; timeoutMs?: number; stdin?: string }) => Promise<Run | null>
+  callTool: (input: Record<string, unknown>) => Promise<any>
   read: (path: string, options?: { offset?: number; length?: number }) => Promise<string | null>
   isFile: (path: string) => Promise<boolean>
   isDir: (path: string) => Promise<boolean>

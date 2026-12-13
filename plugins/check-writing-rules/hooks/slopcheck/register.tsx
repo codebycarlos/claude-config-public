@@ -11,6 +11,12 @@ const SPEC = {
       text: { type: 'string', description: 'The draft to check. Give this or file.' },
       file: { type: 'string', description: 'Absolute path of a file holding the draft. Give this or text.' },
       for: { type: 'string', description: 'Where the draft is headed: chat (default), slack, commit, pr, ticket, doc or notion.' },
+      mode: {
+        type: 'string',
+        enum: ['report', 'outward', 'confirmed'],
+        description:
+          'report (default): the full slopcheck and readability report. outward: the first private-setup hit as one line, empty when clean. confirmed: the first confirmed hit as one JSON line {label, fix, matched}, empty when clean.',
+      },
     },
   },
   isDeferred: false,

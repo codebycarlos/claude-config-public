@@ -76,28 +76,41 @@ test('a commit without the switch refuses a ticket key', async ($, on) => {
   expect(verdict(await bash('git commit -m "fix: ABC-12 stop the crash"'))).toBe('deny')
 })
 
+const DOGFOOD = {
+  cwd: '/work/claude-config',
+  files: { '/work/claude-config/WRITING.md': 'x' },
+  proc: (argv: readonly string[]) => {
+    if (argv.includes('--show-toplevel')) {
+      return { stdout: '/work/claude-config' }
+    }
+    if (argv.includes('--cached')) {
+      return { stdout: 'WRITING.md\nhooks/a.py' }
+    }
+    return undefined
+  },
+}
+
 test('a commit staging a config instruction file with slopcheck hits is refused', async ($, on) => {
-  const report = ['CONFIRMED (fix these)', '  WRITING.md:3 a banned phrase', '    detail', '', 'WATCHLIST'].join('\n')
-  const { bash } = arrange($, on, {
-    cwd: '/work/claude-config',
-    files: { [new URL('../../scripts/slopcheck.py', import.meta.url).pathname]: '', '/work/claude-config/WRITING.md': 'x' },
-    proc: argv => {
-      if (argv.includes('--show-toplevel')) {
-        return { stdout: '/work/claude-config' }
-      }
-      if (argv.includes('--cached')) {
-        return { stdout: 'WRITING.md\nhooks/a.py' }
-      }
-      return argv[0] === 'python3' ? { stdout: report } : undefined
-    },
-  })
+  const report = ['slopcheck (exit 1):', 'CONFIRMED (fix these)', '  WRITING.md:3 a banned phrase', '    detail', '', 'WATCHLIST'].join('\n')
+  const { bash, slopCalls } = arrange($, on, { ...DOGFOOD, slop: () => ({ result: report }) })
   const result = await bash(COMMIT)
   expect(result.deny).toMatch(/^1 confirmed slopcheck hit in the instruction files this commit stages\./)
   expect(result.deny).toMatch(/WRITING\.md:3 a banned phrase/)
+  expect(slopCalls).toHaveLength(1)
+  expect(slopCalls[0].file).toBe('/work/claude-config/WRITING.md')
 })
 
+test('a commit staging a config instruction file is refused when the slopcheck tool is missing', async ($, on) => {
+  const { bash } = arrange($, on, { ...DOGFOOD, slop: () => 'missing' })
+  const result = await bash(COMMIT)
+  expect(result.deny).toMatch(/check-writing-rules plugin is missing or disabled/)
+})
 
-
+test('a commit staging a config instruction file is refused when the slopcheck tool errors', async ($, on) => {
+  const { bash } = arrange($, on, { ...DOGFOOD, slop: () => ({ isError: true, result: 'Error: boom', text: 'boom' }) })
+  const result = await bash(COMMIT)
+  expect(result.deny).toBe('slopcheck failed: boom')
+})
 
 test('a rewrite after two relative cds is denied with the fix', async ($, on) => {
   const { bash, ran } = arrange($, on)

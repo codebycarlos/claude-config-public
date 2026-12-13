@@ -1,3 +1,4 @@
+import { askSlopcheck } from '../../bash-command-common/slopcheck-tool'
 import { exportedNames, namedHashes } from './parse'
 
 export type Run = { exitCode: number; stdout: string; stderr: string }
@@ -5,6 +6,7 @@ export type Run = { exitCode: number; stdout: string; stderr: string }
 export type Host = {
   home: string
   pluginRoot: string
+  callTool: (input: Record<string, unknown>) => Promise<any>
   env: (name: string) => Promise<string | undefined>
   run: (argv: readonly string[], init?: { cwd?: string; timeoutMs?: number; stdin?: string }) => Promise<Run | null>
   read: (path: string) => Promise<string | null>
@@ -227,26 +229,13 @@ export async function strandingPush(host: Host, dir: string, remote: string, tar
   return undefined
 }
 
-const SLOPCHECK_PROBE = `
-import importlib.util, sys
-spec = importlib.util.spec_from_file_location("slopcheck", sys.argv[1])
-module = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(module)
-text = sys.stdin.read()
-for _, line, label, _, matched in module.scan(text, module.OUTWARD_ONLY):
-    print(f"{label}: {matched!r} in {line!r}")
-    sys.exit(0)
-for _, line, label, _, matched in module.bare_section_refs(text):
-    print(f"{label}: {matched!r} in {line!r}")
-    sys.exit(0)
-`
-
 async function privateSetupHit(host: Host, text: string) {
-  const out = await host.run(['python3', '-I', '-c', SLOPCHECK_PROBE, `${host.pluginRoot}/scripts/slopcheck.py`], { stdin: text, timeoutMs: 20000 })
-  if (!out) {
-    return undefined
+  const answer = await askSlopcheck(host.callTool, { text, mode: 'outward' })
+  if ('problem' in answer) {
+    return { hit: undefined, problem: answer.problem }
   }
-  return out.exitCode === 0 ? out.stdout.trim() || undefined : undefined
+
+  return { hit: answer.text.trim() || undefined, problem: undefined }
 }
 
 async function ownNewCommits(host: Host, dir: string, remote: string, local: string) {
@@ -277,7 +266,10 @@ export async function leakingPush(host: Host, dir: string, remote: string, targe
       if (!message) {
         continue
       }
-      const hit = await privateSetupHit(host, message)
+      const { hit, problem } = await privateSetupHit(host, message)
+      if (problem) {
+        return `${problem} Set CLAUDE_ALLOW_LEAKING_PUSH=1 to push without the commit-message check.`
+      }
       if (hit) {
         return `Commit ${sha.slice(0, 10)} names the private setup in its message (${hit}). That message reached the branch through a rewrite the commit guard never saw. Reword it (a plain reason of its own, no section numbers, no AGENTS.md) before pushing. Set CLAUDE_ALLOW_LEAKING_PUSH=1 to override.`
       }

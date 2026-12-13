@@ -3,7 +3,7 @@
 
 Two tiers, and the difference matters:
 
-  CONFIRMED  Every rule that fires on every draft: the ones in WRITING-AS-ME.md (the write-in-my-voice plugin),
+  CONFIRMED  Every rule that fires on every draft: the ones in WRITING-AS-ME.md (the voice files),
              each a real catch the author flagged in copy drafted for them, plus the Google
              developer documentation style rules from the document-style skill. Fix
              these silently, no need to ask.
@@ -81,7 +81,7 @@ except ImportError:
     slopmodels = None
 
 HOME = os.path.expanduser("~")
-import voice_paths  # noqa: E402  the private write-in-my-voice plugin holds the samples
+import voice_paths  # noqa: E402  the voice folder (WRITING_VOICE_DIR) holds the samples
 
 SAMPLES_INDEX = voice_paths.samples_index()
 SAMPLES_DIR = voice_paths.samples_dir()

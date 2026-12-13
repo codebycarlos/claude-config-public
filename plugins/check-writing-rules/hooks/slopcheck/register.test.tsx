@@ -9,6 +9,8 @@ type World = {
   liveBody?: string
   helperExit?: number
   noStore?: boolean
+  probeOut?: string
+  probeExit?: number
 }
 
 const HOME = '/home/h'
@@ -76,6 +78,9 @@ async function setup($: any, on: any, world: World = {}) {
     }
     if (argv[0] === 'gh') {
       return { value: { exitCode: 0, stdout: world.liveBody ?? '', stderr: '' } }
+    }
+    if (argv[2] === '-c') {
+      return { value: { exitCode: world.probeExit ?? 0, stdout: world.probeOut ?? '', stderr: world.probeExit ? 'boom' : '' } }
     }
     if (argv.some(part => part.endsWith('slopcheck.py'))) {
       return { value: { exitCode: 1, stdout: 'line 1: a hit', stderr: '' } }
@@ -198,3 +203,47 @@ test('the slopcheck tool checks text for a destination and scores it', async ($,
 
 
 
+
+const TOOL = 'mcp__check-writing-rules__slopcheck'
+
+test('the outward mode returns the probe line and runs no report', async ($, on) => {
+  const seen = await setup($, on, { probeOut: "bare section reference: '§10.1' in 'x'\n" })
+  const answer: any = await call($, { tool: TOOL, text: 'a draft', mode: 'outward' })
+  expect(answer.result).toBe("bare section reference: '§10.1' in 'x'")
+  const probe = seen.run.find(argv => argv.includes('-c'))
+  expect(probe?.slice(0, 3)).toEqual(['python3', '-I', '-c'])
+  expect(probe?.[4]?.endsWith('/hooks/lib/slopcheck.py')).toBe(true)
+  expect(probe?.[3]).toContain('OUTWARD_ONLY')
+  expect(seen.run.some(argv => argv.some(part => part.endsWith('readability.py')))).toBe(false)
+  expect(seen.stdin).toContain('a draft')
+})
+
+test('the confirmed mode runs the confirmed_hits probe over a file', async ($, on) => {
+  const seen = await setup($, on, { probeOut: '{"label":"l","fix":"f","matched":"m"}' })
+  const answer: any = await call($, { tool: TOOL, file: '/w/short.txt', mode: 'confirmed' })
+  expect(answer.result).toBe('{"label":"l","fix":"f","matched":"m"}')
+  const probe = seen.run.find(argv => argv.includes('-c'))
+  expect(probe?.[3]).toContain('confirmed_hits')
+  expect(probe?.at(-1)).toBe('/w/short.txt')
+})
+
+test('a clean draft gives an empty result in the probe modes', async ($, on) => {
+  await setup($, on)
+  const answer: any = await call($, { tool: TOOL, text: 'clean', mode: 'confirmed' })
+  expect(answer.deny).toBeUndefined()
+  expect(answer.result).toBe('')
+})
+
+test('a failing probe is refused with its error', async ($, on) => {
+  await setup($, on, { probeExit: 1 })
+  const answer: any = await call($, { tool: TOOL, text: 'a draft', mode: 'outward' })
+  expect(answer.isError).toBe(true)
+  expect(answer.text).toContain('probe failed (exit 1): boom')
+})
+
+test('an unknown mode is refused', async ($, on) => {
+  await setup($, on)
+  const answer: any = await call($, { tool: TOOL, text: 'a draft', mode: 'sideways' })
+  expect(answer.isError).toBe(true)
+  expect(answer.text).toContain('Unknown mode: sideways')
+})

@@ -9,6 +9,7 @@ export type Host = {
   transcript?: string
   proc?: (argv: readonly string[], cwd: string | undefined) => Proc | undefined
   answer?: string
+  slop?: (input: Record<string, unknown>) => { result?: string; isError?: boolean; text?: string } | 'missing'
 }
 
 export const HOME = '/home/tester'
@@ -18,10 +19,19 @@ export function arrange($: any, on: any, host: Host = {}) {
   const ran: string[] = []
   const processes: string[][] = []
   const asked: string[] = []
+  const slopCalls: Record<string, unknown>[] = []
   const files: Record<string, string> = { [`${HOME}/.claude/identity.json`]: JSON.stringify(fakeIdentity), ...host.files }
   const dirs = new Set(host.dirs ?? [])
   const env: Record<string, string | undefined> = { HOME, ...host.env }
   on('tool.call', (_: unknown, e: { tool: string; command: string; questions?: { question: string }[] }) => {
+    if (e.tool === 'mcp__check-writing-rules__slopcheck') {
+      slopCalls.push(e as unknown as Record<string, unknown>)
+      const answer = host.slop?.(e as unknown as Record<string, unknown>) ?? { result: '' }
+      if (answer === 'missing') {
+        throw new Error('no tool has that name')
+      }
+      return answer
+    }
     if (e.tool === 'AskUserQuestion') {
       const question = e.questions?.[0]?.question ?? ''
       asked.push(question)
@@ -62,6 +72,7 @@ export function arrange($: any, on: any, host: Host = {}) {
   return {
     ran,
     processes,
+    slopCalls,
     asked,
     files,
     bash: (command: string, extra: Record<string, unknown> = {}): Promise<{ deny?: string; context?: readonly string[] }> => $.tool.call({ tool: 'Bash', command, ...extra }),

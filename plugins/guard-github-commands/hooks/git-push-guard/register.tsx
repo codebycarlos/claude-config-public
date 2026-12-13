@@ -21,6 +21,7 @@ export async function decide($: any, command: string): Promise<Verdict> {
   const host: Host = {
     home,
     pluginRoot: $.plugin.root,
+    callTool: input => $.tool.call(input),
     env: async name => {
       switch (name) {
         case 'CLAUDE_OWN_REPO':

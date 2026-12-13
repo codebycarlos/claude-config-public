@@ -19,7 +19,7 @@ topic and was left out on purpose; a small language model's perplexity added not
     ~/.claude/slop-venv/bin/python3 slop_voice.py train
     echo 'draft text' | ~/.claude/slop-venv/bin/python3 slop_voice.py score
 
-`train` reads the human side from the write-in-my-voice plugin's writing-samples folder (the quoted lines, `>>` lines
+`train` reads the human side from the voice folder's writing-samples folder (WRITING_VOICE_DIR) (the quoted lines, `>>` lines
 excluded as text he pasted) and the agent side from the drafts handed to him in the Claude
 Code transcripts under ~/.claude/projects: fenced blocks opening with four backticks and
 quoted runs inside assistant messages, 20 to 300 words, code-shaped ones dropped. Nothing

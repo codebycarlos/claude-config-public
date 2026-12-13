@@ -23,10 +23,6 @@ function world(answers: Answers = {}, login = 'me') {
       const found = Object.entries(answers).find(([prefix]) => key.startsWith(`gh ${prefix}`))
       return found ? (typeof found[1] === 'string' ? { stdout: found[1] } : found[1]) : { exitCode: 1 }
     }
-    if (argv[0] === 'python3') {
-      const found = answers['python3']
-      return found ? (typeof found === 'string' ? { stdout: found } : found) : { exitCode: 1 }
-    }
     const key = argv.slice(argv.indexOf('-C') + 2).join(' ')
     const found = answers[key]
     if (found === undefined) {
@@ -179,13 +175,25 @@ const leaking: Answers = {
   ['log -1 --format=%B ' + 'e'.repeat(40)]: 'f\n\nThe saga stays put: §10.1 puts sagas elsewhere.',
 }
 
+const HIT = "bare section reference: '§10.1' in 'x'"
+
 test('a push is refused when a new commit message names the private setup', async ($, on) => {
-  const { bash, processes } = arrange($, on, { proc: world({ ...leaking, python3: "bare section reference: '§10.1' in 'x'" }), cwd: ROOT })
+  const { bash, slopCalls } = arrange($, on, { proc: world(leaking), cwd: ROOT, slop: () => ({ result: HIT }) })
   const result = await bash('git push origin feature')
   expect(result.deny).toMatch(/^Commit eeeeeeeeee names the private setup in its message \(bare section reference/)
-  const probe = processes.find(argv => argv[0] === 'python3')
-  expect(probe?.[1]).toBe('-I')
-  expect(probe?.at(-1)?.endsWith('/github/scripts/slopcheck.py')).toBe(true)
+  expect(slopCalls[0]).toMatchObject({ mode: 'outward', text: 'f\n\nThe saga stays put: §10.1 puts sagas elsewhere.' })
+})
+
+test('a push is refused when the slopcheck tool is missing', async ($, on) => {
+  const { bash } = arrange($, on, { proc: world(leaking), cwd: ROOT, slop: () => 'missing' })
+  const result = await bash('git push origin feature')
+  expect(result.deny).toMatch(/^The check-writing-rules plugin is missing or disabled/)
+  expect(result.deny).toMatch(/CLAUDE_ALLOW_LEAKING_PUSH=1/)
+})
+
+test('a push is refused when the slopcheck probe errors', async ($, on) => {
+  const { bash } = arrange($, on, { proc: world(leaking), cwd: ROOT, slop: () => ({ isError: true, result: 'Error: x', text: 'probe failed' }) })
+  expect((await bash('git push origin feature')).deny).toMatch(/^slopcheck failed: probe failed/)
 })
 
 test('a push with a clean commit message passes', async ($, on) => {
@@ -194,18 +202,17 @@ test('a push with a clean commit message passes', async ($, on) => {
 })
 
 test('the leak check is skipped in the author’s own repo session and by its override', async ($, on) => {
-  const answers = { ...leaking, python3: "bare section reference: '§10.1' in 'x'" }
-  const owned = arrange($, on, { proc: world(answers), cwd: ROOT, env: { CLAUDE_OWN_REPO: '1' } })
+  const owned = arrange($, on, { proc: world(leaking), cwd: ROOT, env: { CLAUDE_OWN_REPO: '1' }, slop: () => ({ result: HIT }) })
   expect(verdict(await owned.bash('git push origin feature'))).toBe('allow')
 })
 
 test('the leak check is silenced by its override', async ($, on) => {
-  const { bash } = arrange($, on, { proc: world({ ...leaking, python3: "bare section reference: '§10.1' in 'x'" }), cwd: ROOT })
+  const { bash } = arrange($, on, { proc: world(leaking), cwd: ROOT, slop: () => ({ result: HIT }) })
   expect(verdict(await bash('CLAUDE_ALLOW_LEAKING_PUSH=1 git push origin feature'))).toBe('allow')
 })
 
 test('the leak check skips the setup repos themselves', async ($, on) => {
-  const { bash } = arrange($, on, { proc: world({ ...leaking, 'rev-parse --show-toplevel': '/home/tester/Code/claude-config', python3: 'hit' }), cwd: ROOT })
+  const { bash } = arrange($, on, { proc: world({ ...leaking, 'rev-parse --show-toplevel': '/home/tester/Code/claude-config' }), cwd: ROOT, slop: () => ({ result: HIT }) })
   expect(verdict(await bash('git push origin feature'))).toBe('allow')
 })
 
