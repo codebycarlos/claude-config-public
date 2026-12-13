@@ -14,6 +14,12 @@ holds a rule, when a command hook could be a mod, and when the live config no lo
 | Scripts | `deploy-config.py`, `setup-doctor.py`, `plugin_lint.py`, `sync-settings.py` and more | See the guides |
 | Mods | deployed-config guard, memory guard, hook-vs-mod warning, spending guide | Warn or inform, and never block |
 
+## Install
+
+```text
+/plugin install maintain-agent-config --marketplace codebycarlos/claude-config-public
+```
+
 ## Try it
 
 ```sh
