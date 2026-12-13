@@ -27,7 +27,6 @@ version changes.
 | `design-ui-mockups` | public | mockups, Figma motion, UI proof and previews |
 | `fix-chrome-extension-connection` | public | the Chrome connection diagnosis skill and its mod |
 | `override-plugin-instructions` | public | your own additions to another plugin's skills and agents, from a project, a local file or a plugin's `overrides/` folder |
-| `match-work-to-rules` | public | the rule-pack matcher and its freshness check |
 | `fence-work-by-domain` | public | the domain fence: reads each plugin's `domain.json`, refuses writes across domains in both directions |
 | `open-diffs-in-zed` | public | the open-in-zed skill and the open-zed-diff tool |
 | `hide-routine-tool-rows` | public | the quiet transcript display mod |

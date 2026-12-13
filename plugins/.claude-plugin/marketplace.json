@@ -50,11 +50,6 @@
       "description": "Claude in Chrome diagnostics: finds why the extension is not connected (host clash, account mismatch, automation-only Chrome), applies the reversible fixes, and adds the fix for each recurring extension error"
     },
     {
-      "name": "match-work-to-rules",
-      "source": "./match-work-to-rules",
-      "description": "Matches a diff, a command or a ticket against a pack of rule files and says which files a reader has not read since they changed"
-    },
-    {
       "name": "fence-work-by-domain",
       "source": "./fence-work-by-domain",
       "description": "Keeps each session's writes inside the domain it started in, from the domains that installed plugins declare, and keeps every domain's words out of repos it does not own"

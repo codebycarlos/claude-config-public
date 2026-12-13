@@ -32,3 +32,4 @@ skipped, and exits 1 when any failed.
 - [Plugin lint](docs/plugin-lint.md): the coupling and layer rules, the baseline and the allow list.
 - [Settings and models](docs/settings-and-models.md): syncing settings, the public example and `models.json`.
 - [The guards](docs/guards.md): the four mods and the two guides they carry.
+- [A rules data plugin](docs/rules-data-plugin.md): how to ship rules with their own matcher, and how a consumer reaches it.
