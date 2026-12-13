@@ -15,6 +15,12 @@ export const register: Register = on => {
     if (!found) {
       return next(e)
     }
+    if (found.kind === 'ask' && e.agentId) {
+      return {
+        decision: 'deny' as const,
+        reason: `${found.reason} This call is blocked for a subagent, which cannot be asked. Carry on with the rest of the work and list this exact call in your final report, so the main session can run it.`,
+      }
+    }
     return { decision: found.kind, reason: found.reason }
   }).catch(($, e, next) => ({
     decision: 'deny' as const,

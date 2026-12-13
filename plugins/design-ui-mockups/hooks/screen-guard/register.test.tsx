@@ -111,3 +111,10 @@ test('realpath: ~, dot-dot and a relative path', async () => {
   expect(await realpath('/tmp/q/r.m', env)).toBe('/private/tmp/q/r.m')
   expect(await realpath('/Users/x/Code/app/../../z', env)).toBe('/Users/x/z')
 })
+
+test('screen guard: a subagent call that would ask is refused at once', async ($, on) => {
+  await setup($, on)
+  const result = await $.tool.check({ tool: 'Bash', input: { command: 'zed .' }, agentId: 'sub-1' })
+  expect(result.decision).toBe('deny')
+  expect(result.reason).toContain('list this exact call in your final report')
+})
