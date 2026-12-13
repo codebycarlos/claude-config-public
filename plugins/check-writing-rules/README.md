@@ -35,7 +35,7 @@ Destinations are `chat`, `slack`, `commit`, `pr`, `ticket`, `doc`, `notion` and 
 
 ## Guides
 
-- [Slopcheck and the outgoing-copy guard](docs/slopcheck.md): what the check runs, the word ceilings, the critic stamp and the overrides.
+- [The outgoing-copy check](docs/outgoing-copy-check.md): what the check runs, the word ceilings, the critic stamp and the overrides.
 - [Reply checks](docs/reply-checks.md): the length budget, draft checks, the concision warning, the ticket-key follow-up and `/copy-draft`.
 - [Learning from misses](docs/learn-from-misses.md): the ledger and the prompt that loads the skill.
 - [Agents, skills and models](docs/agents-and-skills.md): the critic, the fact-checker, the two skills and the pinned models.
