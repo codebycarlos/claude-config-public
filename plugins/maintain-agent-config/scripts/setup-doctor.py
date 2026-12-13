@@ -458,6 +458,8 @@ def plugin_coupling(ctx):
     spec.loader.exec_module(lint)
     layers = ctx.private / "layers.json"
     failures, notices = lint.lint([r / "plugins" for r in ctx.roots], baseline, ctx.private / "lint-allow.json", layers if layers.exists() else None)
+    if not layers.exists():
+        notices.insert(0, f"{layers} is missing, so the layer rule is not checked")
     for note in notices:
         print("       note:", note, file=sys.stderr)
     return failures
@@ -740,19 +742,36 @@ def installed_entries_current(ctx):
     return problems
 
 
-@check("hooks", "the plugin cache holds no folder for a plugin that is gone")
+@check("hooks", "the plugin cache holds no folder for a gone plugin, an old version or an empty marketplace")
 def cache_folders_current(ctx):
     cache = ctx.config / "plugins" / "cache"
     if not cache.is_dir():
         raise Skip("no plugin cache in the config dir")
     markets = ctx.market_names()
-    names = {}
-    for root, name, _plugin in ctx.plugin_dirs():
-        names.setdefault(markets.get(root) or marketplace_name(root, root.name), set()).add(name)
+    names, versions = {}, {}
+    for root, name, plugin in ctx.plugin_dirs():
+        market = markets.get(root) or marketplace_name(root, root.name)
+        names.setdefault(market, set()).add(name)
+        try:
+            versions[(market, name)] = json.loads(read_text(plugin / ".claude-plugin" / "plugin.json") or "{}").get("version")
+        except ValueError:
+            versions[(market, name)] = None
     problems = []
-    for market, current in sorted(names.items()):
-        for folder in sorted(p for p in (cache / market).glob("*") if p.is_dir() and p.name not in current):
-            problems.append(f"WARN {market}/{folder.name} has no plugin folder behind it: rm -r {folder}")
+    for market in sorted(set(markets.values()) | set(names)):
+        current = names.get(market, set())
+        folders = [p for p in (cache / market).glob("*") if p.is_dir()]
+        if not current and folders:
+            problems.append(f"{market} has no plugin left in the repos but the cache holds {len(folders)} folder(s): rm -r {cache / market}")
+            continue
+        for folder in sorted(folders):
+            if folder.name not in current:
+                problems.append(f"{market}/{folder.name} has no plugin folder behind it: rm -r {folder}")
+                continue
+            old = sorted(v.name for v in folder.iterdir() if v.is_dir() and v.name != versions.get((market, folder.name)))
+            if old:
+                keep = versions.get((market, folder.name))
+                problems.append(f"{market}/{folder.name} keeps {len(old)} old version folder(s) beside {keep}: "
+                                f"find {folder} -mindepth 1 -maxdepth 1 -not -name {keep} -exec rm -r {{}} + once no session runs them")
     return problems
 
 
@@ -760,7 +779,7 @@ def cache_folders_current(ctx):
 def moved_files_gone(ctx):
     """WRITING.md, REMEMBERING.md and the like now load from their plugins; a copy in ~/.claude is never refreshed, so it goes stale."""
     left = sorted(p for p in MOVED_PATHS if (ctx.config / p).is_file())
-    return [f"WARN {p} is an old copy no deploy refreshes: move it to {ctx.config}/backups" for p in left]
+    return [f"{p} is an old copy no deploy refreshes: move it to {ctx.config}/backups" for p in left]
 
 
 @check("hooks", "both settings.json files enable the same plugins")
@@ -772,6 +791,9 @@ def enabled_plugins_agree(ctx):
             return app_hooks.without_app_plugins(json.loads(read_text(path) or "{}"))
         except ValueError:
             return None
+    missing = [str(p) for p in (ctx.config / "settings.json", ctx.private / "settings.json") if read_text(p) is None]
+    if missing:
+        return [f"{path} is missing, so the two files cannot be compared" for path in missing]
     live, repo = enabled(ctx.config / "settings.json"), enabled(ctx.private / "settings.json")
     if live is None or repo is None:
         return ["a settings.json does not parse"]
