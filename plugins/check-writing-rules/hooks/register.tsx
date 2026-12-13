@@ -5,6 +5,7 @@ import { register as pastMisses } from './past-misses-context/register'
 import { register as copyDraft } from './copy-draft/register'
 import { register as concisionWarn } from './concision-warn/register'
 import { register as ticketTitleGuard } from './ticket-title-guard/register'
+import { register as writingContext } from './writing-context/register'
 
 export const register: Register = (on, options) => {
   replyGuard(on, options)
@@ -13,4 +14,5 @@ export const register: Register = (on, options) => {
   copyDraft(on, options)
   concisionWarn(on, options)
   ticketTitleGuard(on)
+  writingContext(on)
 }

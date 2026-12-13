@@ -1,18 +1,4 @@
 {
-  "hooks": {
-    "SessionStart": [
-      {
-        "matcher": "startup|resume|clear|compact",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "python3 -S \"${CLAUDE_PLUGIN_ROOT}/hooks/spending-context.py\"",
-            "timeout": 5
-          }
-        ]
-      }
-    ]
-  },
   "modules": [
     "./register.tsx"
   ]
