@@ -2,7 +2,7 @@
 
 Keeps work for one domain (a company, a client, a personal project) from leaking into another. A session writes only inside the domain it started in, and one domain's words stay out of the commits, pull requests and branches that belong to another.
 
-## What it does
+## What it adds
 
 A call that crosses the fence still runs. The agent that made it reads a warning after the result, so no prompt appears and nothing waits on you.
 

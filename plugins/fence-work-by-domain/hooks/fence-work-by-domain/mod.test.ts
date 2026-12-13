@@ -251,14 +251,14 @@ test('nothing is asked or denied: the permission check is never involved', async
 
 // A call another plugin issues through `$.tool.call` shows its issuer no context, so a crossing one is refused.
 // The test kit's `$` carries no `env` or `fs`, so the guard's own hook runs here over a stub built from the same mocks.
-function hooked() {
+function hooked(vars: Record<string, string> = {}, domainText: string | null = DOMAIN) {
   const handlers: Array<(...a: any[]) => any> = []
   domainGuard(((_event: string, _matcher: unknown, fn: (...a: any[]) => any) => {
     handlers.push(fn)
     return { catch: () => undefined }
   }) as never)
   const mocks: Record<string, (...a: any[]) => any> = {}
-  machine((event: string, fn: (...a: any[]) => any) => { mocks[event] = fn })
+  machine((event: string, fn: (...a: any[]) => any) => { mocks[event] = fn }, vars, false, domainText)
   const settle = (r: any) => {
     if (r && 'deny' in r) throw new Error(r.deny)
     return r?.value
@@ -296,4 +296,48 @@ test('a crossing call issued by the engine runs with a warning', async () => {
   const out = await guard({ tool: 'Write', file_path: OUT, content: 'x' }, fromPlugin('engine'))
   expect(out.ran).toBe(true)
   expect(warned(out)).toBe(true)
+})
+
+test('a call issued by another plugin is refused when the declarations cannot be read and it writes', async () => {
+  const guard = hooked({}, '{ not json')
+  const out = await guard({ tool: 'Write', file_path: `${ROOT}/acme/a.txt`, content: 'x' }, fromPlugin('other-plugin'))
+  expect(out.deny).toBe(MOD_CALL)
+})
+
+test('a call issued by another plugin that only reads runs when the declarations cannot be read', async () => {
+  const guard = hooked({}, '{ not json')
+  const out = await guard({ tool: 'Bash', command: `cd ${ROOT}/other && cat a.json` }, fromPlugin('other-plugin'))
+  expect(out.ran).toBe(true)
+})
+
+test('a write issued by another plugin from a session started in no domain is refused, and a scratch write runs', async () => {
+  const guard = hooked({ CLAUDE_PROJECT_DIR: `${ROOT}/other` }, STRICT)
+  const refused = await guard({ tool: 'Write', file_path: OUT, content: 'x' }, fromPlugin('other-plugin'))
+  const scratch = await guard({ tool: 'Write', file_path: `${ROOT}/scratch/a.txt`, content: 'x' }, fromPlugin('other-plugin'))
+  expect(refused.deny).toBe(MOD_CALL)
+  expect(scratch.ran).toBe(true)
+})
+
+test('a connector write issued by another plugin is refused and a read runs', async () => {
+  const guard = hooked()
+  const write = await guard({ tool: 'mcp__mail__send_message', body: 'x' }, fromPlugin('other-plugin'))
+  const read = await guard({ tool: 'mcp__mail__search_threads', q: 'x' }, fromPlugin('other-plugin'))
+  expect(write.deny).toBe(MOD_CALL)
+  expect(read.ran).toBe(true)
+})
+
+test('a shell write issued by another plugin is refused outside the domain and runs inside it', async () => {
+  const guard = hooked()
+  const outside = await guard({ tool: 'Bash', command: `echo hi > ${OUT}` }, fromPlugin('other-plugin'))
+  const inside = await guard({ tool: 'Bash', command: `echo hi > ${ROOT}/acme/a.txt` }, fromPlugin('other-plugin'))
+  const read = await guard({ tool: 'Bash', command: `cat ${OUT}` }, fromPlugin('other-plugin'))
+  expect(outside.deny).toBe(MOD_CALL)
+  expect(inside.ran).toBe(true)
+  expect(read.ran).toBe(true)
+})
+
+test('the override variable lets a call issued by another plugin through', async () => {
+  const guard = hooked({ CLAUDE_DOMAIN_OVERRIDE: '1' })
+  const out = await guard({ tool: 'Write', file_path: OUT, content: 'x' }, fromPlugin('other-plugin'))
+  expect(out.ran).toBe(true)
 })

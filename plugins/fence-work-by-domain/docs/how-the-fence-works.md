@@ -25,7 +25,7 @@ A call that crosses the fence runs. The agent reads a warning after its result, 
 
 The warning rides on the result of the call as context, so it reaches the main session and a subagent alike. Nothing is asked, because an asked call waits for a person with no time limit, and a background agent would stay blocked on a dialog you may not see.
 
-A call another plugin issues through `$.tool.call` shows its issuer no context, so a crossing one of those is refused with a plain reason.
+A call another plugin issues through `$.tool.call` shows its issuer no context, so a crossing one of those is refused with a plain reason. That holds in every case that carries a warning for a session's own calls: a write outside the domain, a session started in no domain, and declarations the guard cannot read. A plugin call that only reads, or writes inside the domain or scratch, runs.
 
 Set `CLAUDE_DOMAIN_OVERRIDE=1` in a session's environment to turn the warnings off for it.
 
