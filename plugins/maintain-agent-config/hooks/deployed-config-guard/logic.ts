@@ -9,16 +9,16 @@ export const WATCHED_GLOBS = [
 ]
 const SKIP_PREFIXES = ['daemons/', 'plugins/']
 const CLI_MANAGED_KEYS = ['model', 'effortLevel', 'feedbackSurveyState']
-// Hooks an app installs belong to that app, which rewrites them itself. The nodeterm folder is
-// built in; any other app's marker comes from app-hook-markers.json in the private half
-// (the same file the scripts read), so no product is named here.
-export const APP_HOOK_MARKERS = ['/.nodeterm/agent-hooks/']
+// Hooks an app installs belong to that app, which rewrites them itself. The built-in list is
+// empty: every marker comes from app-hook-markers.json in the private half (the same file the
+// scripts read), so no product is named here.
+export const APP_HOOK_MARKERS: string[] = []
 
-/** The built-in markers plus the strings of a parsed app-hook-markers.json. */
+/** The strings of a parsed app-hook-markers.json. */
 export function appHookMarkers(fileText?: string): string[] {
   try {
     const extra = JSON.parse(fileText ?? '{}').markers
-    return [...APP_HOOK_MARKERS, ...(Array.isArray(extra) ? extra.filter((m: any) => typeof m === 'string' && m) : [])]
+    return Array.isArray(extra) ? extra.filter((m: any) => typeof m === 'string' && m) : []
   } catch {
     return APP_HOOK_MARKERS
   }
@@ -50,6 +50,20 @@ export function watched(lsFiles: string): string[] {
   return lsFiles
     .split('\n')
     .filter(p => p && p.split('/').pop() !== 'README.md' && !SKIP_PREFIXES.some(x => p.startsWith(x)))
+}
+
+/** The watched files of every root as {root, rel}; a path two roots both track belongs to the first. */
+export function trackedByRoot(lists: { root: string; files: string[] }[]): { root: string; rel: string }[] {
+  const seen = new Set<string>()
+  const out: { root: string; rel: string }[] = []
+  for (const { root, files } of lists) {
+    for (const rel of files) {
+      if (seen.has(rel)) continue
+      seen.add(rel)
+      out.push({ root, rel })
+    }
+  }
+  return out
 }
 
 function sorted(value: any): any {

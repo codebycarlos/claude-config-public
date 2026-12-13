@@ -127,5 +127,68 @@ with tempfile.TemporaryDirectory() as tmp:
     check("a missing repo settings.json fails", len(doctor.enabled_plugins_agree(ctx)), 1)
 
 os.environ.pop("APP_HOOK_MARKERS_FILE", None)
+# enabled plugins must have their declared dependencies enabled, and none may point outward
+lint = doctor.load_lint(SimpleNamespace(repo=SCRIPTS.parents[2]))
+with tempfile.TemporaryDirectory() as tmp:
+    base = Path(tmp)
+    for market, plugin, deps in (("inner", "inner-one", []), ("outer", "outer-one", ["inner-one@inner"]), ("inner", "inner-two", ["outer-one@outer"])):
+        root = base / market / plugin
+        (root / ".claude-plugin").mkdir(parents=True)
+        (root / ".claude-plugin" / "plugin.json").write_text(json.dumps({"name": plugin, "dependencies": deps}))
+        (base / market / ".claude-plugin").mkdir(exist_ok=True)
+        (base / market / ".claude-plugin" / "marketplace.json").write_text(json.dumps({"name": market, "plugins": []}))
+    found = lint.find_plugins([base / "inner", base / "outer"])
+    ranks = {"inner": 1, "outer": 2}
+    problems = doctor.enabled_dependency_problems(lint, found, {"outer-one@outer": True}, ranks, "live")
+    check("a plugin enabled without its dependency fails", any("needs inner-one@inner" in p for p in problems), True)
+    problems = doctor.enabled_dependency_problems(lint, found, {"outer-one@outer": True, "inner-one@inner": True}, ranks, "live")
+    check("a plugin with its dependency enabled passes", problems, [])
+    problems = doctor.enabled_dependency_problems(lint, found, {"inner-two@inner": True, "outer-one@outer": True, "inner-one@inner": True}, ranks, "repo")
+    check("an inner plugin depending outward fails", any("inner-two@inner (rank 1) depends on outer-one@outer (rank 2)" in p for p in problems), True)
+    problems = doctor.enabled_dependency_problems(lint, found, {"outer-one@outer": False}, ranks, "live")
+    check("a plugin switched off needs nothing", problems, [])
+
+# the doctor's slopcheck step runs quick, without the voice scorer and without logging
+with tempfile.TemporaryDirectory() as tmp:
+    import subprocess as sp
+    base = Path(tmp)
+    lib = base / "plugins" / "check-writing-rules" / "hooks" / "lib"
+    lib.mkdir(parents=True)
+    argv_file = base / "argv.json"
+    (lib / "slopcheck.py").write_text("import json, sys\njson.dump(sys.argv[1:], open(%r, 'w'))\n" % str(argv_file))
+    (base / "a.md").write_text("plain\n")
+    sp.run(["git", "init", "-q"], cwd=base, check=True)
+    sp.run(["git", "add", "a.md"], cwd=base, check=True)
+    doctor.instruction_files_clean(SimpleNamespace(repo=base, roots=[base]))
+    got = json.loads(argv_file.read_text())
+    check("the doctor's slopcheck run is quick", "--quick" in got, True)
+    check("the doctor's slopcheck run skips the voice scorer", "--no-voice" in got, True)
+    check("the doctor's slopcheck run is not logged", "--no-log" in got, True)
+
+# a marketplace whose folder is not named plugins is checked too
+with tempfile.TemporaryDirectory() as tmp:
+    import subprocess as sp
+    base = Path(tmp)
+    config, market = base / "config", base / "app" / "claude-plugin"
+    write(market / ".claude-plugin" / "marketplace.json", {"name": "flat", "plugins": []})
+    write(market / "tool-one" / ".claude-plugin" / "plugin.json", {"name": "tool-one", "version": "1.0.1"})
+    write(market / "tool-one" / "hooks" / "run.py", "new")
+    sp.run(["git", "init", "-q"], cwd=market, check=True)
+    sp.run(["git", "add", "."], cwd=market, check=True)
+    write(config / "settings.json", {"extraKnownMarketplaces": {"flat": {"source": {"source": "directory", "path": str(market)}}}})
+    cache = config / "plugins" / "cache" / "flat" / "tool-one" / "1.0.0"
+    write(cache / "hooks" / "run.py", "old")
+    ctx = SimpleNamespace(config=config)
+    write(config / "plugins" / "installed_plugins.json", {"plugins": {"tool-one@flat": [{"version": "1.0.0", "installPath": str(cache)}]}})
+    found = doctor.flat_marketplace_cache_current(ctx)
+    check("an installed copy at an old version in a flat marketplace fails", len(found), 1)
+    cache2 = config / "plugins" / "cache" / "flat" / "tool-one" / "1.0.1"
+    write(cache2 / "hooks" / "run.py", "stale")
+    write(config / "plugins" / "installed_plugins.json", {"plugins": {"tool-one@flat": [{"version": "1.0.1", "installPath": str(cache2)}]}})
+    check("same version with different file contents fails", "differs from the installed copy" in " ".join(doctor.flat_marketplace_cache_current(ctx)), True)
+    write(cache2 / "hooks" / "run.py", "new")
+    write(cache2 / ".claude-plugin" / "plugin.json", {"name": "tool-one", "version": "1.0.1"})
+    check("a matching installed copy passes", doctor.flat_marketplace_cache_current(ctx), [])
+
 print("FAIL" if failed else "ok")
 sys.exit(1 if failed else 0)

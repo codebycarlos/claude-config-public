@@ -14,7 +14,7 @@ sys.path.insert(0, str(scripts))
 spec = importlib.util.spec_from_file_location("drift", scripts / "config_drift.py")
 drift = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(drift)
-from settings_example import without_nodeterm_hooks  # noqa: E402
+from settings_example import without_app_entries  # noqa: E402
 
 failed = 0
 
@@ -25,6 +25,14 @@ def check(label, got, want):
         failed += 1
         print(f"FAIL {label}: got {got!r}, want {want!r}")
 
+
+import os  # noqa: E402
+import tempfile  # noqa: E402
+
+nodeterm_dir = tempfile.mkdtemp()
+nodeterm_file = Path(nodeterm_dir) / "app-hook-markers.json"
+nodeterm_file.write_text(json.dumps({"markers": ["/.nodeterm/agent-hooks/"]}))
+os.environ["APP_HOOK_MARKERS_FILE"] = str(nodeterm_file)
 
 home = str(Path.home())
 app = f"if [ -r '{home}/.nodeterm/agent-hooks/claude.sh' ]; then sh '{home}/.nodeterm/agent-hooks/claude.sh'; fi"
@@ -39,7 +47,7 @@ check("app hook event is stripped", "Stop" in got["hooks"], False)
 check("user hook containing .nodeterm/ is kept", got["hooks"]["PreToolUse"][0]["hooks"][0]["command"], user)
 check("group with a matcher and no hooks key is kept", got["hooks"]["PreToolUse"][1], {"matcher": "Bash"})
 
-private = without_nodeterm_hooks(settings)
+private = without_app_entries(settings)
 check("private body drops the app hook", "Stop" in private["hooks"], False)
 check("private body keeps the user hook", len(private["hooks"]["PreToolUse"]), 2)
 
@@ -60,9 +68,6 @@ check("merged copy compares equal to the live copy", deploy.comparable("settings
 
 
 # Another app's marker, read from the data file in the private half (here a temp file)
-import os  # noqa: E402
-import tempfile  # noqa: E402
-
 with tempfile.TemporaryDirectory() as tmp:
     marker_file = Path(tmp) / "app-hook-markers.json"
     marker_file.write_text(json.dumps({"markers": ["SomeApp/outside/"]}))
@@ -76,12 +81,14 @@ with tempfile.TemporaryDirectory() as tmp:
     rb2, lb2 = json.dumps(repo2).encode(), json.dumps(live2).encode()
     check("drift ignores the marker-file app's hooks", drift.comparable("settings.json", lb2), drift.comparable("settings.json", rb2))
     check("deploy ignores the marker-file app's hooks", deploy.comparable("settings.json", lb2), deploy.comparable("settings.json", rb2))
-    check("private body drops the marker-file app's hooks", sorted(without_nodeterm_hooks(live2)["hooks"]), ["PreToolUse"])
+    check("private body drops the marker-file app's hooks", sorted(without_app_entries(live2)["hooks"]), ["PreToolUse"])
     merged2 = json.loads(deploy.with_live_app_hooks(rb2, lb2))
     check("write carries each marker-file hook per event", sorted(merged2["hooks"]), ["Notification", "PreToolUse", "SessionStart"])
     check("write never duplicates on a second pass", json.loads(deploy.with_live_app_hooks(json.dumps(merged2).encode(), lb2)), merged2)
     os.environ["APP_HOOK_MARKERS_FILE"] = str(Path(tmp) / "missing.json")
-    check("without the data file only nodeterm is an app", deploy.app_owned(other), False)
+    check("without the data file no hook is an app's", deploy.app_owned(other), False)
+    check("without the data file the built-in list is empty", deploy.app_owned({"command": app}), False)
+    check("the built-in marker list is empty", list(sys.modules["app_hooks"].BUILT_IN), [])
 
 # An app-owned enabledPlugins key: ignored when comparing, carried over on a write
 with tempfile.TemporaryDirectory() as tmp:
@@ -92,7 +99,7 @@ with tempfile.TemporaryDirectory() as tmp:
     lb3 = json.dumps({"enabledPlugins": {"a@b": True, "some-app@some-app": True}}).encode()
     check("drift ignores the app-owned plugin key", drift.comparable("settings.json", lb3), drift.comparable("settings.json", rb3))
     check("deploy ignores the app-owned plugin key", deploy.comparable("settings.json", lb3), deploy.comparable("settings.json", rb3))
-    check("private body drops the app-owned plugin key", without_nodeterm_hooks(json.loads(lb3))["enabledPlugins"], {"a@b": True})
+    check("private body drops the app-owned plugin key", without_app_entries(json.loads(lb3))["enabledPlugins"], {"a@b": True})
     check("another plugin key still counts", deploy.comparable("settings.json", json.dumps({"enabledPlugins": {"a@b": False}}).encode()) == deploy.comparable("settings.json", lb3), False)
     check("write carries the live plugin key", json.loads(deploy.with_live_app_hooks(rb3, lb3))["enabledPlugins"]["some-app@some-app"], True)
     check("write adds the key when the repo lacks it", json.loads(deploy.with_live_app_hooks(b'{"enabledPlugins": {"a@b": true}}', lb3))["enabledPlugins"]["some-app@some-app"], True)

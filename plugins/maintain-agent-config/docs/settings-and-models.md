@@ -21,9 +21,10 @@ and replaces values such as the voice folder and the bastion user with placehold
 Desktop apps write their own hook entries into `settings.json` and rewrite them on each launch.
 The deploy, the config-mismatch guard and the example ignore them.
 
-A command belongs to an app when it contains a known marker. One marker is built in, and the rest come from `app-hook-markers.json` in
+A command belongs to an app when it contains a known marker. No marker is built in: all of them come from `app-hook-markers.json` in
 the private half, as `{"markers": [...]}`. The same file lists `app_plugin_keys`, the plugin keys
-an app switches on itself.
+an app switches on itself, `app_marketplaces`, the marketplaces an app owns, which the lint leaves out, and `skip_name_check`, the marketplaces whose plugin names the name check skips.
+The public settings example carries only generic content: no marker, no personal environment name and no plugin from outside this repo.
 
 ## models.json
 

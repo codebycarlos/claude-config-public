@@ -16,7 +16,7 @@ The exit status is 1 when any check fails, so a deploy script can stop on it. A 
 | Group | What it checks |
 |---|---|
 | `deploy` | Repo and `~/.claude` agree, nothing sits untracked where the deploy cannot see it, both repos are pushed, the settings example matches the settings, and every path the instruction files name exists |
-| `hooks` | Every hook points at a file that exists, every command hook says why it is not a mod, agents pin a model, names follow the rules, enabled plugins match the marketplaces, installed copies match their source, no installed entry or cache folder is left for a gone plugin or an old version, the two `settings.json` files enable the same plugins, and `claude plugin validate` passes |
+| `hooks` | Every hook points at a file that exists, every command hook says why it is not a mod, agents pin a model, names follow the rules, enabled plugins match the marketplaces, installed copies match their source, no installed entry or cache folder is left for a gone plugin or an old version, the two `settings.json` files enable the same plugins, every enabled plugin has its dependencies enabled and none depends outward, and `claude plugin validate` passes |
 | `writing` | The voice folder is set, the word and phrase check passes its own false-positive test, and the instruction files carry no confirmed hit |
 | `machine` | The CLI is signed in to the expected account, daemons are loaded, and no `node_modules` sits above a checkout |
 

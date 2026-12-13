@@ -36,7 +36,8 @@ With `--layers`, the lint also holds the [layer rule](architecture.md): nothing 
 |---|---|
 | `layer-outward` | A dependency, or an allowed cross-marketplace dependency, that points to the same or a higher rank. It has no baseline |
 | `layer-unranked` | A marketplace the layers file does not list. It has no baseline |
-| `layer-name` | A file, test files included, that names a marketplace or plugin of the same or a higher rank. It counts against the baseline |
+| `layer-name` | A file, test files and each `marketplace.json` included, that names a marketplace, plugin, skill or agent of the same or a higher rank. Case and `_` against `-` do not matter, so `CLAUDE_CONFIG_TOP` matches `claude-config-top`, and so does a variable such as `TOP_REPO`. It counts against the baseline |
+| `layer-path` | A file that holds the absolute folder of an outer marketplace's repo, with or without the plugin name |
 
 A dependency counts when it sits in a plugin's `plugin.json` or in its entry in `marketplace.json`. Fix `layer-outward` by moving the shared part inward or dropping the dependency. Fix `layer-name` by removing the name. Without `--layers` none of these run.
 
@@ -48,12 +49,13 @@ when the file cannot be read.
 
 ## The allow list
 
-`--allow` reads a JSON file with three keys.
+`--allow` reads a JSON file with four keys.
 
 | Key | Meaning |
 |---|---|
 | `classic_hooks` | Command hooks that must stay, each with a reason |
 | `ignore_plugins` | Plugins the lint skips |
 | `exempt_paths` | Files that may name a plugin, each with a reason, such as a table that documents where plugins live |
+| `generic_names` | Skill and agent names that are everyday words, which `layer-name` leaves alone |
 
-An entry that matches nothing, because its plugin, script or file is gone, prints a note asking you to remove it. Prefer removing the name to adding an exemption.
+An entry that matches nothing, because its plugin, script or file is gone, fails with `allow-unused`, so a stale entry cannot stay. Prefer removing the name to adding an exemption.

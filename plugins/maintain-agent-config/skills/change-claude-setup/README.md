@@ -16,7 +16,7 @@ Walks Claude through changing a Claude Code setup that lives in git: where each 
 The skill ships with the plugin:
 
 ```text
-/plugin install maintain-agent-config --marketplace codebycarlos/claude-config-public
+/plugin install maintain-agent-config --marketplace <owner>/claude-config-public
 ```
 
 ## Try it

@@ -15,7 +15,7 @@ Runs the health check over a Claude Code setup and explains what each failure me
 The skill ships with the plugin:
 
 ```text
-/plugin install maintain-agent-config --marketplace codebycarlos/claude-config-public
+/plugin install maintain-agent-config --marketplace <owner>/claude-config-public
 ```
 
 ## Try it

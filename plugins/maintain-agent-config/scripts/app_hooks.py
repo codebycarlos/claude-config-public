@@ -2,9 +2,9 @@
 
 An app rewrites its own entries on every launch, so the setup never compares,
 tracks or deletes them. A command belongs to an app when it contains one of the
-markers. The nodeterm marker is built in. Any other app's marker sits in
-`app-hook-markers.json` at the root of the private half, as {"markers": [...]},
-so this public code reads markers generically and names no product. The same file lists
+markers. The built-in list is empty: every marker sits in `app-hook-markers.json` at the
+root of the private half, as {"markers": [...]}, so this public code reads markers
+generically and names no product. The same file lists
 "app_plugin_keys", the `enabledPlugins` keys an app switches on itself: they are ignored
 when comparing settings.json and carried over from the live file on a write.
 Set APP_HOOK_MARKERS_FILE to read a different file (the tests do).
@@ -18,7 +18,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from config_repos import own_repo, personal_repo  # noqa: E402
 
-BUILT_IN = ("/.nodeterm/agent-hooks/",)
+BUILT_IN = ()
 
 
 def markers_file():

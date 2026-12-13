@@ -27,11 +27,11 @@ def flagged(name):
     return bool(doctor.name_problems("skill", name, "x"))
 
 
-check("two words pass", flagged("read-tickets"), False)
-check("one word fails", flagged("tickets"), True)
+check("two words pass", flagged("read-widgets"), False)
+check("one word fails", flagged("widgets"), True)
 check("six words fail", flagged("a-b-c-d-e-f"), True)
 check("only generic words fail", flagged("manage-files"), True)
-check("a generic word beside a specific one passes", flagged("manage-pull-requests"), False)
+check("a generic word beside a specific one passes", flagged("manage-sample-widgets"), False)
 check("claude fails", flagged("review-claude-output"), True)
 check("anthropic fails", flagged("anthropic-skills"), True)
 check("claude with setup passes", flagged("change-claude-setup"), False)

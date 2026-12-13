@@ -1,5 +1,5 @@
 import { expect, test } from 'claude-code/testing'
-import { appHookMarkers, appPluginKeys, comparable, configRepoRoots } from './logic'
+import { appHookMarkers, appPluginKeys, comparable, configRepoRoots, trackedByRoot } from './logic'
 
 const HOME = '/home/x'
 const files: Record<string, string> = {
@@ -62,7 +62,8 @@ test('git failing never breaks session start', async ($, on) => {
   expect((await submit($)).context ?? []).toEqual([])
 })
 
-test('settings.json compares equal when only the nodeterm agent hooks differ', () => {
+test('settings.json compares equal when only the hooks of an app named in the markers differ', () => {
+  const markers = appHookMarkers('{"markers": ["/.nodeterm/agent-hooks/"]}')
   const app = (h: string) => `if [ -r '${h}/.nodeterm/agent-hooks/claude.sh' ]; then sh '${h}/.nodeterm/agent-hooks/claude.sh'; fi`
   const user = 'python3 /x/.nodeterm/foo.py'
   const repo = { hooks: { PreToolUse: [{ hooks: [{ type: 'command', command: user }] }] } }
@@ -72,9 +73,10 @@ test('settings.json compares equal when only the nodeterm agent hooks differ', (
       Stop: [{ hooks: [{ type: 'command', command: app(HOME) }] }],
     },
   }
-  expect(comparable('settings.json', JSON.stringify(live), HOME)).toBe(comparable('settings.json', JSON.stringify(repo), HOME))
+  expect(comparable('settings.json', JSON.stringify(live), HOME, markers)).toBe(comparable('settings.json', JSON.stringify(repo), HOME, markers))
+  expect(comparable('settings.json', JSON.stringify(live), HOME)).not.toBe(comparable('settings.json', JSON.stringify(repo), HOME))
   const other = { hooks: { Stop: [{ hooks: [{ type: 'command', command: 'sh /x/.nodeterm/other.sh' }] }] } }
-  expect(comparable('settings.json', JSON.stringify(other), HOME)).not.toBe(comparable('settings.json', '{"hooks":{}}', HOME))
+  expect(comparable('settings.json', JSON.stringify(other), HOME, markers)).not.toBe(comparable('settings.json', '{"hooks":{}}', HOME, markers))
 })
 
 test('settings.json compares equal when only hooks of another app, named in the markers file, differ', () => {
@@ -85,7 +87,8 @@ test('settings.json compares equal when only hooks of another app, named in the 
   const live = { hooks: { PreToolUse: [{ hooks: [user] }], SessionStart: [{ hooks: [appHook] }] } }
   expect(comparable('settings.json', JSON.stringify(live), HOME, markers)).toBe(comparable('settings.json', JSON.stringify(repo), HOME, markers))
   expect(comparable('settings.json', JSON.stringify(live), HOME)).not.toBe(comparable('settings.json', JSON.stringify(repo), HOME))
-  expect(appHookMarkers('not json')).toEqual(['/.nodeterm/agent-hooks/'])
+  expect(appHookMarkers('not json')).toEqual([])
+  expect(appHookMarkers(undefined)).toEqual([])
 })
 
 test('settings.json compares equal when only an app-owned plugin key differs', () => {
@@ -109,4 +112,44 @@ test('config repos come from the directory marketplaces settings registers', () 
   expect(configRepoRoots(settings, '/home/x')).toEqual(['/home/x/Code/one', '/home/x/Code/two'])
   expect(configRepoRoots('not json', '/home/x')).toEqual([])
   expect(configRepoRoots(undefined, '/home/x')).toEqual([])
+})
+
+test('files of every root are compared, and a path two roots track belongs to the first', () => {
+  const merged = trackedByRoot([
+    { root: '/a', files: ['WRITING.md', 'hooks/x'] },
+    { root: '/b', files: ['settings.json', 'WRITING.md'] },
+  ])
+  expect(merged).toEqual([
+    { root: '/a', rel: 'WRITING.md' },
+    { root: '/a', rel: 'hooks/x' },
+    { root: '/b', rel: 'settings.json' },
+  ])
+})
+
+test('settings drift in a second root reaches the model', async ($, on) => {
+  const second = `${HOME}/Code/private`
+  const live = JSON.stringify({ extraKnownMarketplaces: {
+    setup: { source: { source: 'directory', path: `${HOME}/Code/setup/plugins` } },
+    private: { source: { source: 'directory', path: `${second}/plugins` } },
+  } })
+  on('env.get', () => ({ value: HOME }))
+  on('fs.exists', () => ({ value: true }))
+  on('fs.read', (_: any, e: any) => {
+    if (e.path === `${HOME}/.claude/settings.json`) return { value: live }
+    if (e.path === `${second}/settings.json`) return { value: '{"theme":"new"}' }
+    if (e.path === `${HOME}/.claude/identity.json`) return { value: '{"a":1}' }
+    if (e.path === `${second}/identity.json`) return { value: '{"a":2}' }
+    throw new Error('ENOENT')
+  })
+  on('fs.stat', () => ({ value: { kind: 'file', size: 1, mtimeMs: 1, isLink: false } }))
+  on('process.run', (_: any, e: any) => {
+    const a = e.argv.join(' ')
+    if (a.includes('ls-files')) return { value: { exitCode: 0, stdout: a.includes(second) ? 'identity.json\n' : '', stderr: '' } }
+    return { value: { exitCode: 1, stdout: '', stderr: '' } }
+  })
+  on('session.start', (_: any, e: any) => ({ cwd: e.cwd }))
+  on('ui.toast', () => ({ value: undefined }))
+  on('prompt.submit', (_: any, e: any) => ({ text: e.text, context: e.context }))
+  await start($)
+  expect(((await submit($)).context ?? []).join('\n')).toContain('identity.json')
 })

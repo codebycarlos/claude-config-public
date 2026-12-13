@@ -45,6 +45,24 @@ def registered_roots(settings_path=None):
     return roots
 
 
+def flat_marketplaces(settings_path=None):
+    """Directory marketplaces whose folder is not named plugins and holds its own .claude-plugin/marketplace.json, as {name: folder}.
+    Their plugin folders sit directly inside the marketplace folder, so no repo root sits above a plugins/ folder."""
+    try:
+        data = json.loads(Path(settings_path or LIVE_SETTINGS).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    found = {}
+    for name, spec in (data.get("extraKnownMarketplaces") or {}).items():
+        source = (spec or {}).get("source") or {}
+        if source.get("source") != "directory":
+            continue
+        folder = Path(os.path.expanduser(source.get("path") or ""))
+        if folder.name != "plugins" and (folder / ".claude-plugin" / "marketplace.json").is_file():
+            found[name] = folder
+    return found
+
+
 def is_personal(folder):
     has_settings = (folder / "settings.json").is_file()
     has_marketplace = marketplace_file(folder).is_file()

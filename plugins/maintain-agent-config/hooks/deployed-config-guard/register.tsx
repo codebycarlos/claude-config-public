@@ -1,5 +1,5 @@
 import type { Register } from 'claude-code'
-import { WATCHED_GLOBS, appHookMarkers, appPluginKeys, classify, comparable, configRepoRoots, report, watched } from './logic'
+import { WATCHED_GLOBS, appHookMarkers, appPluginKeys, classify, comparable, configRepoRoots, report, trackedByRoot, watched } from './logic'
 
 /**
  * Compares the config repos with ~/.claude at session start. session.start cannot add
@@ -68,20 +68,24 @@ async function drift($: any): Promise<string | undefined> {
   const markers = appHookMarkers(markerText)
   const pluginKeys = appPluginKeys(markerText)
   const found: string[] = []
-  const tracked = watched((await git(repo, ['ls-files', ...WATCHED_GLOBS])) ?? '')
+  const lists: { root: string; files: string[] }[] = []
+  for (const root of roots) {
+    if (!(await $.fs.exists(`${root}/.git`))) continue
+    lists.push({ root, files: watched((await git(root, ['ls-files', ...WATCHED_GLOBS])) ?? '') })
+  }
   const results = await Promise.all(
-    tracked.map(async rel => {
-      const repoNow = comparable(rel, await read(`${repo}/${rel}`), home, markers, pluginKeys)
+    trackedByRoot(lists).map(async ({ root, rel }) => {
+      const repoNow = comparable(rel, await read(`${root}/${rel}`), home, markers, pluginKeys)
       const liveNow = comparable(rel, await read(`${live}/${rel}`), home, markers, pluginKeys)
       if (repoNow === undefined || liveNow === undefined || repoNow === liveNow) {
         return classify(rel, { repo: repoNow, live: liveNow })
       }
-      const head = await git(repo, ['show', `HEAD:${rel}`])
+      const head = await git(root, ['show', `HEAD:${rel}`])
       return classify(rel, {
         repo: repoNow,
         live: liveNow,
         head: head === null ? null : comparable(rel, head, home, markers, pluginKeys),
-        repoMs: await mtime(`${repo}/${rel}`),
+        repoMs: await mtime(`${root}/${rel}`),
         liveMs: await mtime(`${live}/${rel}`),
       })
     }),

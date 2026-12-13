@@ -156,24 +156,81 @@ def layer_problems(plugins, ranks):
     return problems
 
 
-def layer_names(plugins, ranks):
-    """(layer-name, plugin, marketplace or plugin name, file) -> count, for each file that names a marketplace or a plugin of the same or a higher rank than its own."""
+LAYER_RULES = ("layer-name", "layer-path")
+PATH_SUFFIXES = ("repo", "dir", "root", "home", "path", "folder")
+
+
+def norm(text):
+    """Lower case with _ read as -, so CLAUDE_CONFIG_TOP and claude-config-top are one name. The length never changes."""
+    return text.lower().replace("_", "-")
+
+
+def unit_names(root):
+    """Skill folder names and agent file names of a plugin."""
+    names = {entry.parent.name for entry in (root / "skills").glob("*/SKILL.md")}
+    names |= {entry.stem for entry in (root / "agents").glob("*.md")}
+    return names
+
+
+def marketplace_words(market):
+    """A marketplace's own name, and the env or variable names built from its short form (TOP_REPO for claude-config-top)."""
+    words = {market}
+    short = market.split("claude-config-", 1)[1] if market.startswith("claude-config-") else ""
+    if short:
+        words |= {f"{short}-{suffix}" for suffix in PATH_SUFFIXES}
+    return words
+
+
+def repo_root(base):
+    """The repo that holds a marketplace folder: the nearest ancestor with a .git, else the folder itself."""
+    for folder in [Path(base).resolve()] + list(Path(base).resolve().parents):
+        if (folder / ".git").exists():
+            return folder
+    return Path(base).resolve()
+
+
+def path_forms(root):
+    """The absolute folder, and the same folder written from the home directory."""
+    forms = {str(root)}
+    try:
+        rel = root.relative_to(Path.home().resolve())
+    except ValueError:
+        return forms
+    return forms | {f"~/{rel}", f"$HOME/{rel}", f"${{HOME}}/{rel}"}
+
+
+def layer_names(plugins, ranks, generic=frozenset()):
+    """(rule, plugin or marketplace, name, file) -> count, for each file that names a marketplace, plugin, skill or
+    agent of the same or a higher rank than its own, or the repo folder of such a marketplace. Each marketplace.json
+    is read too, under the marketplace's own name."""
     counts = collections.Counter()
-    for name, root in plugins.items():
-        mine = marketplace_file(root.parent).get("name")
-        if mine not in ranks:
-            continue
-        outward = sorted((m for m, r in ranks.items() if m != mine and r >= ranks[mine]), key=len, reverse=True)
-        outward += sorted((n for n, other in plugins.items()
-                           if other.parent != root.parent and ranks.get(marketplace_file(other.parent).get("name"), 0) >= ranks[mine]),
-                          key=len, reverse=True)
-        if not outward:
-            continue
-        pattern = re.compile(r"(?<![\w-])(" + "|".join(re.escape(m) for m in outward) + r")(?![\w-])")
-        for path in walk_files(root, tests=True):
+    name_of = {root.parent: marketplace_file(root.parent).get("name") for root in plugins.values()}
+    bases = {market: base for base, market in name_of.items()}
+    skip = {norm(g) for g in generic}
+    for mine in sorted(m for m in bases if m in ranks):
+        outer_markets = [m for m, r in ranks.items() if m != mine and r >= ranks[mine]]
+        outer = [n for n, root in plugins.items() if ranks.get(name_of[root.parent], 0) >= ranks[mine] and name_of[root.parent] != mine]
+        inner_units = set()
+        for root in plugins.values():
+            if ranks.get(name_of[root.parent], 99) < ranks[mine] or name_of[root.parent] == mine:
+                inner_units |= unit_names(root)
+        units = set().union(*(unit_names(plugins[n]) for n in outer)) - inner_units if outer else set()
+        words = set().union(*(marketplace_words(m) for m in outer_markets)) | set(outer) | units
+        words = {norm(w) for w in words if w} - skip
+        pattern = re.compile(r"(?<![\w-])(" + "|".join(re.escape(w) for w in sorted(words, key=len, reverse=True)) + r")(?![\w-])") if words else None
+        folders = {m: path_forms(repo_root(bases[m])) for m in outer_markets if m in bases}
+        scans = [(name, root, path, str(path.relative_to(root))) for name, root in plugins.items() if name_of[root.parent] == mine
+                 for path in walk_files(root, tests=True)]
+        market_file = bases[mine] / ".claude-plugin" / "marketplace.json"
+        scans.append((mine, bases[mine], market_file, ".claude-plugin/marketplace.json"))
+        for owner, _root, path, rel in scans:
             for line in read_text(path).splitlines():
-                for match in pattern.finditer(line):
-                    counts[("layer-name", name, match.group(1), str(path.relative_to(root)))] += 1
+                if pattern:
+                    for match in pattern.finditer(norm(line)):
+                        counts[("layer-name", owner, match.group(1), rel)] += 1
+                for market, forms in folders.items():
+                    if any(form in line for form in forms):
+                        counts[("layer-path", owner, market, rel)] += 1
     return counts
 
 
@@ -341,20 +398,20 @@ def graph_problems(plugins):
     return problems
 
 
-def collect(plugin_dirs, allowed=frozenset(), ignore=frozenset(), exempt=(), ranks=None):
+def collect(plugin_dirs, allowed=frozenset(), ignore=frozenset(), exempt=(), ranks=None, generic=frozenset()):
     plugins = find_plugins(plugin_dirs, ignore)
     counts = collections.Counter()
     for found in (name_hits(plugins), copied_files(plugins), classic_hooks(plugins, allowed), model_hits(plugins)):
         counts.update(found)
     if ranks:
-        counts.update(layer_names(plugins, ranks))
+        counts.update(layer_names(plugins, ranks, generic))
     declared = {name: set(declared_dependencies(root)) for name, root in plugins.items()}
     for key in list(counts):
         rule, a, b, _file = key
-        if (a, _file) in exempt and rule != "layer-name":
+        if (a, _file) in exempt and rule not in LAYER_RULES:
             del counts[key]
             continue
-        if rule in ("copied-file", "layer-name"):
+        if rule == "copied-file" or rule in LAYER_RULES:
             continue
         if b in declared.get(a, ()):
             del counts[key]
@@ -377,6 +434,15 @@ def load_ignored(path):
     return frozenset(i["plugin"] for i in data.get("ignore_plugins", []) if i.get("reason"))
 
 
+def load_generic(path):
+    """Skill and agent names that are everyday words, which the layer check leaves alone."""
+    try:
+        data = json.loads(Path(path).read_text(encoding="utf-8"))
+    except (OSError, ValueError, TypeError):
+        return frozenset()
+    return frozenset(n for n in data.get("generic_names", []) if isinstance(n, str))
+
+
 def load_exempt(path):
     """(plugin, file) -> reason: a declared path whose plugin names are allowed, printed on every run."""
     try:
@@ -396,7 +462,7 @@ def hook_scripts(plugin_dir):
 
 
 def unused_allow_entries(allow_path, plugin_dirs):
-    """Notices for allow entries that match nothing: the plugin is gone, or it has no such command hook, file or name."""
+    """Failures for allow entries that match nothing: the plugin is gone, or it has no such command hook, file or name."""
     try:
         data = json.loads(Path(allow_path).read_text(encoding="utf-8"))
     except (OSError, ValueError, TypeError):
@@ -406,14 +472,14 @@ def unused_allow_entries(allow_path, plugin_dirs):
     for entry in data.get("classic_hooks", []):
         root = plugins.get(entry.get("plugin"))
         if root is None or entry.get("script") not in hook_scripts(root):
-            notices.append(f"allow entry matches nothing, remove it: classic_hooks {entry.get('plugin')} {entry.get('script')}")
+            notices.append(f"allow-unused: allow entry matches nothing, remove it: classic_hooks {entry.get('plugin')} {entry.get('script')}")
     for entry in data.get("exempt_paths", []):
         root = plugins.get(entry.get("plugin"))
         if root is None or not (root / str(entry.get("file"))).is_file():
-            notices.append(f"allow entry matches nothing, remove it: exempt_paths {entry.get('plugin')} {entry.get('file')}")
+            notices.append(f"allow-unused: allow entry matches nothing, remove it: exempt_paths {entry.get('plugin')} {entry.get('file')}")
     for entry in data.get("ignore_plugins", []):
         if entry.get("plugin") not in plugins:
-            notices.append(f"allow entry matches nothing, remove it: ignore_plugins {entry.get('plugin')}")
+            notices.append(f"allow-unused: allow entry matches nothing, remove it: ignore_plugins {entry.get('plugin')}")
     return notices
 
 
@@ -441,7 +507,8 @@ def lint(plugin_dirs, baseline_path, allow_path=None, layers_path=None):
     ranks = load_layers(layers_path) if layers_path else None
     if layers_path and ranks is None:
         return [f"the layers file {layers_path} cannot be read"], []
-    plugins, counts = collect(plugin_dirs, allowed, ignore, exempt, ranks)
+    generic = load_generic(allow_path) if allow_path else frozenset()
+    plugins, counts = collect(plugin_dirs, allowed, ignore, exempt, ranks, generic)
     baseline = load_baseline(baseline_path)
     failures = duplicate_names(plugin_dirs, ignore) + list(graph_problems(plugins))
     if ranks:
@@ -454,7 +521,7 @@ def lint(plugin_dirs, baseline_path, allow_path=None, layers_path=None):
             target = f" -> {b}" if b else ""
             failures.append(f"{rule}: {a}{target} in {rel} ({n} now, {baseline.get(key, 0)} allowed)")
     notices = [f"exempt, declared: {plugin} {rel}: {reason}" for (plugin, rel), reason in sorted(exempt.items())]
-    notices += unused_allow_entries(allow_path, plugin_dirs) if allow_path else []
+    failures += unused_allow_entries(allow_path, plugin_dirs) if allow_path else []
     notices += [f"baseline entry gone, remove it: {k[0]} {k[1]} {k[2]} {k[3]}" for k in sorted(baseline) if counts.get(k, 0) < baseline[k]]
     return failures, notices
 
@@ -472,7 +539,8 @@ def main():
         ignore = load_ignored(args.allow) if args.allow else frozenset()
         exempt = load_exempt(args.allow) if args.allow else {}
         ranks = load_layers(args.layers) if args.layers else None
-        _plugins, counts = collect(args.plugins, allowed, ignore, exempt, ranks)
+        generic = load_generic(args.allow) if args.allow else frozenset()
+        _plugins, counts = collect(args.plugins, allowed, ignore, exempt, ranks, generic)
         old = load_baseline(args.baseline)
         if old is None:
             print(f"refusing to write: {args.baseline} exists and cannot be read")

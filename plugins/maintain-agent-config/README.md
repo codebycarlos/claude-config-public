@@ -17,7 +17,7 @@ holds a rule, when a command hook could be a mod, and when the live config no lo
 ## Install
 
 ```text
-/plugin install maintain-agent-config --marketplace codebycarlos/claude-config-public
+/plugin install maintain-agent-config --marketplace <owner>/claude-config-public
 ```
 
 ## Try it

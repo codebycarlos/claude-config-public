@@ -207,6 +207,47 @@ with tempfile.TemporaryDirectory() as tmp:
     check("the same marketplace listed twice is not a duplicate", [f for f in failures if f.startswith("duplicate-name")], [])
 
 with tempfile.TemporaryDirectory() as tmp:
+    base = Path(tmp).resolve()
+    make_market(base, "claude-config-core", "core-one", prose="x = 1\n")
+    make_market(base, "claude-config-top", "top-one")
+    (base / "claude-config-top" / "top-one" / "skills" / "do-the-thing").mkdir(parents=True)
+    (base / "claude-config-top" / "top-one" / "skills" / "do-the-thing" / "SKILL.md").write_text("---\nname: do-the-thing\n---\n")
+    (base / "claude-config-top" / "top-one" / "agents").mkdir()
+    (base / "claude-config-top" / "top-one" / "agents" / "sweep-up.md").write_text("---\nname: sweep-up\n---\n")
+    layers = base / "layers.json"
+    layers.write_text(json.dumps({"layers": {"claude-config-core": 1, "claude-config-top": 3}}))
+    baseline = base / "baseline.json"
+    baseline.write_text("[]")
+    dirs = [base / "claude-config-core", base / "claude-config-top"]
+    core_notes = base / "claude-config-core" / "core-one" / "notes.py"
+
+    def layer_fails():
+        failures, _ = lint.lint(dirs, baseline, layers_path=layers)
+        return [f for f in failures if f.startswith("layer-")]
+
+    check("a clean core passes", layer_fails(), [])
+    for label, text in (("an env var spelled with underscores", "os.environ['CLAUDE_CONFIG_TOP']\n"),
+                        ("an upper-case name", "see CLAUDE-CONFIG-TOP\n"),
+                        ("a short-name repo variable", "root = env('TOP_REPO')\n"),
+                        ("a bare skill name", "run the do-the-thing skill\n"),
+                        ("a bare agent name", "spawn sweep-up here\n")):
+        core_notes.write_text(text)
+        check(f"{label} is flagged", any(f.startswith("layer-name: core-one") for f in layer_fails()), True)
+    core_notes.write_text("run the do-the-thing skill\n")
+    generic = base / "generic.json"
+    generic.write_text(json.dumps({"generic_names": ["do-the-thing"]}))
+    failures, _ = lint.lint(dirs, baseline, allow_path=generic, layers_path=layers)
+    check("a generic name is left alone", [f for f in failures if f.startswith("layer-name")], [])
+
+    core_notes.write_text(f"path = '{base / 'claude-config-top'}/x'\n")
+    check("an absolute path into an outer repo is flagged", any(f.startswith("layer-path: core-one -> claude-config-top") for f in layer_fails()), True)
+    core_notes.write_text("x = 1\n")
+
+    (base / "claude-config-core" / ".claude-plugin" / "marketplace.json").write_text(
+        json.dumps({"name": "claude-config-core", "description": "pairs with top-one", "plugins": []}))
+    check("a marketplace description naming an outer plugin is flagged", any(f.startswith("layer-name: claude-config-core -> top-one") for f in layer_fails()), True)
+
+with tempfile.TemporaryDirectory() as tmp:
     base = Path(tmp)
     make(base, "alpha", hook="run.py", code="")
     baseline = base / "baseline.json"
@@ -218,8 +259,9 @@ with tempfile.TemporaryDirectory() as tmp:
                           {"plugin": "ghost", "script": "run.py", "reason": "r"}],
         "exempt_paths": [{"plugin": "alpha", "file": "hooks/run.py", "reason": "r"}, {"plugin": "alpha", "file": "nope.md", "reason": "r"}],
         "ignore_plugins": [{"plugin": "alpha", "reason": "r"}, {"plugin": "ghost", "reason": "r"}]}))
-    _, notices = lint.lint(dirs, baseline, allow)
-    unused = [n for n in notices if n.startswith("allow entry matches nothing")]
+    unused, notices = lint.lint(dirs, baseline, allow)
+    unused = [n for n in unused if n.startswith("allow-unused: allow entry matches nothing")]
+    check("an unused allow entry is a failure, not a note", [n for n in notices if "matches nothing" in n], [])
     check("a hook entry for a script the plugin does not register is noticed", any("classic_hooks alpha gone.sh" in n for n in unused), True)
     check("a hook entry for a plugin that is gone is noticed", any("classic_hooks ghost run.py" in n for n in unused), True)
     check("an exempt path to a missing file is noticed", any("exempt_paths alpha nope.md" in n for n in unused), True)

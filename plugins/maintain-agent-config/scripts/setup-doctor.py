@@ -31,7 +31,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import app_hooks  # noqa: E402
-from config_repos import marketplace_name, personal_repo, repo_holding  # noqa: E402
+from config_repos import flat_marketplaces, marketplace_name, personal_repo, repo_holding  # noqa: E402
 from settings_example import public_example
 
 HERE = Path(__file__).resolve().parents[3]
@@ -445,19 +445,44 @@ def paths_in_command(cmd):
     return found
 
 
+def load_lint(ctx):
+    path = ctx.repo / "plugins" / "maintain-agent-config" / "scripts" / "plugin_lint.py"
+    spec = importlib.util.spec_from_file_location("plugin_lint", path)
+    lint = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(lint)
+    return lint
+
+
+def lint_folders(ctx):
+    """Every folder the lint reads: each repo's plugins/ folder, and each other directory marketplace the settings register, wherever it lives."""
+    folders = [r / "plugins" for r in ctx.roots]
+    seen = {f.resolve() for f in folders}
+    for _market, spec in (ctx.settings().get("extraKnownMarketplaces") or {}).items():
+        path = ((spec or {}).get("source") or {}).get("path") or ""
+        folder = Path(os.path.expanduser(path))
+        if folder.resolve() in seen or not (folder / ".claude-plugin" / "marketplace.json").is_file():
+            continue
+        try:
+            name = json.loads((folder / ".claude-plugin" / "marketplace.json").read_text(encoding="utf-8")).get("name")
+        except (OSError, ValueError):
+            continue
+        if name in app_marketplaces():
+            continue
+        seen.add(folder.resolve())
+        folders.append(folder)
+    return folders
+
+
 @check("hooks", "no plugin names another undeclared, and no new classic hook")
 def plugin_coupling(ctx):
-    lint_path = ctx.repo / "plugins" / "maintain-agent-config" / "scripts" / "plugin_lint.py"
     if ctx.private is None:
         raise Skip("no private half to hold the lint baseline")
     baseline = ctx.private / "lint-baseline.json"
     if not baseline.exists():
         raise Skip("no lint-baseline.json in the private half")
-    spec = importlib.util.spec_from_file_location("plugin_lint", lint_path)
-    lint = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(lint)
+    lint = load_lint(ctx)
     layers = ctx.private / "layers.json"
-    failures, notices = lint.lint([r / "plugins" for r in ctx.roots], baseline, ctx.private / "lint-allow.json", layers if layers.exists() else None)
+    failures, notices = lint.lint(lint_folders(ctx), baseline, ctx.private / "lint-allow.json", layers if layers.exists() else None)
     if not layers.exists():
         notices.insert(0, f"{layers} is missing, so the layer rule is not checked")
     for note in notices:
@@ -704,6 +729,41 @@ def plugin_cache_current(ctx):
     return problems
 
 
+@check("hooks", "installed copies of the other registered marketplaces match their source folders")
+def flat_marketplace_cache_current(ctx):
+    """A marketplace whose folder is not named plugins (an app's own) has no repo root above plugins/, so the other checks never see it."""
+    installed = _installed_entries(ctx)
+    skip = app_marketplaces()
+    problems = []
+    for market, folder in sorted(flat_marketplaces(ctx.config / "settings.json").items()):
+        if market in skip:
+            continue
+        for manifest in sorted(folder.glob("*/.claude-plugin/plugin.json")):
+            name = manifest.parent.parent.name
+            try:
+                version = json.loads(read_text(manifest) or "{}").get("version")
+            except ValueError:
+                version = None
+            key = f"{name}@{market}"
+            entries = installed.get(key)
+            if not entries:
+                problems.append(f"{key} is not installed: run the deploy")
+                continue
+            if entries[0].get("version") != version:
+                problems.append(f"{key} {entries[0].get('version')} is installed but the source is {version}: deploy")
+                continue
+            cache = Path(entries[0]["installPath"])
+            for rel in git_lines(folder, "ls-files", name):
+                sub = rel[len(name) + 1:]
+                if is_noise(sub) or not (folder / rel).exists():
+                    continue
+                target = cache / sub
+                if not target.exists() or target.read_bytes() != (folder / rel).read_bytes():
+                    problems.append(f"{key}: {sub} differs from the installed copy: bump the version in plugin.json, then deploy")
+                    break
+    return problems
+
+
 def _installed_entries(ctx):
     text = read_text(ctx.config / "plugins" / "installed_plugins.json")
     if text is None:
@@ -813,6 +873,43 @@ def enabled_plugins_agree(ctx):
     for key in sorted(set(live) | set(repo)):
         if live.get(key) != repo.get(key):
             problems.append(f"{key}: live {live.get(key)}, personal repo {repo.get(key)}: make the repo copy the source, then run sync-settings")
+    return problems
+
+
+def enabled_dependency_problems(lint, plugins, enabled, ranks, where):
+    """Each plugin key switched on in one settings.json must have its declared dependencies switched on too,
+    and none may point to the same or a higher layer rank."""
+    problems = []
+    homes = {name: lint.marketplace_file(root.parent).get("name") for name, root in plugins.items()}
+    for key, value in sorted(enabled.items()):
+        name, _, market = key.partition("@")
+        if value is not True or name not in plugins or homes.get(name) != market:
+            continue
+        root = plugins[name]
+        for dep, dep_market in lint.dependency_refs(root) + lint.marketplace_dependency_refs(root):
+            target = dep_market or homes.get(dep) or market
+            if enabled.get(f"{dep}@{target}") is not True:
+                problems.append(f"{where}: {key} needs {dep}@{target}, which is not enabled")
+            if target != market and target in ranks and market in ranks and ranks[target] >= ranks[market]:
+                problems.append(f"{where}: {key} (rank {ranks[market]}) depends on {dep}@{target} (rank {ranks[target]}), which is not a lower rank")
+    return problems
+
+
+@check("hooks", "every enabled plugin has its dependencies enabled, and none depends outward")
+def enabled_dependencies_met(ctx):
+    if not ctx.private:
+        raise Skip("no private half")
+    lint = load_lint(ctx)
+    plugins = lint.find_plugins(lint_folders(ctx))
+    ranks = lint.load_layers(ctx.private / "layers.json") if (ctx.private / "layers.json").exists() else {}
+    problems = []
+    for where, path in (("live", ctx.config / "settings.json"), ("repo", ctx.private / "settings.json")):
+        try:
+            enabled = json.loads(read_text(path) or "{}").get("enabledPlugins") or {}
+        except ValueError:
+            problems.append(f"{path} does not parse")
+            continue
+        problems += enabled_dependency_problems(lint, plugins, enabled, ranks or {}, where)
     return problems
 
 
@@ -942,6 +1039,15 @@ def app_owned_markets():
         return set()
 
 
+def app_marketplaces():
+    """Marketplaces an app owns and rewrites, listed under "app_marketplaces" in app-hook-markers.json; the lint leaves them out."""
+    try:
+        data = json.loads(app_hooks.markers_file().read_text(encoding="utf-8"))
+        return {m for m in data.get("app_marketplaces") or [] if isinstance(m, str)}
+    except (OSError, ValueError, AttributeError):
+        return set()
+
+
 def name_problems(kind, name, where):
     words = [w for w in name.split("-") if w]
     out = []
@@ -1030,7 +1136,7 @@ def instruction_files_clean(ctx):
         if not files:
             continue
         try:
-            result = subprocess.run([sys.executable, str(script), *map(str, files)],
+            result = subprocess.run([sys.executable, str(script), "--quick", "--no-voice", "--no-log", *map(str, files)],
                                     capture_output=True, text=True, timeout=300)
         except (OSError, subprocess.SubprocessError) as exc:
             problems.append(f"{root.name}: {exc}")
