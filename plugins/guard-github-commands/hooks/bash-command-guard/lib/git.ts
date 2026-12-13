@@ -286,7 +286,7 @@ async function dogfoodProblem(ctx: Ctx) {
     }
     const answer = await askSlopcheck(ctx.callTool, { file: path })
     if ('problem' in answer) {
-      return answer.problem
+      return { note: answer.problem }
     }
     let inside = false
     for (const line of answer.text.split('\n')) {
@@ -305,7 +305,7 @@ async function dogfoodProblem(ctx: Ctx) {
     return undefined
   }
   const more = hits.length > 10 ? `\n... and ${hits.length - 10} more` : ''
-  return `${hits.length} confirmed slopcheck ${hits.length === 1 ? 'hit' : 'hits'} in the instruction files this commit stages. The rules have to pass their own checker.\n\n${hits.slice(0, 10).join('\n')}${more}`
+  return { deny: `${hits.length} confirmed slopcheck ${hits.length === 1 ? 'hit' : 'hits'} in the instruction files this commit stages. The rules have to pass their own checker.\n\n${hits.slice(0, 10).join('\n')}${more}` }
 }
 
 export const commitGuard: Check = async ctx => {
@@ -314,8 +314,8 @@ export const commitGuard: Check = async ctx => {
     return undefined
   }
   const dogfood = await dogfoodProblem(ctx)
-  if (dogfood) {
-    return { deny: dogfood }
+  if (dogfood && 'deny' in dogfood) {
+    return dogfood
   }
   const fields = await ctx.identity()
   for (const { segment } of commitSegments(raw)) {
@@ -342,7 +342,7 @@ export const commitGuard: Check = async ctx => {
       return { deny: problem }
     }
   }
-  return undefined
+  return dogfood
 }
 
 export type { Outcome }

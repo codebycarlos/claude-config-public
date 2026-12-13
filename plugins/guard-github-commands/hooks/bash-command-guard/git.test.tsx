@@ -100,16 +100,18 @@ test('a commit staging a config instruction file with slopcheck hits is refused'
   expect(slopCalls[0].file).toBe('/work/claude-config/WRITING.md')
 })
 
-test('a commit staging a config instruction file is refused when the slopcheck tool is missing', async ($, on) => {
+test('a commit staging a config instruction file warns and goes ahead when the slopcheck tool is missing', async ($, on) => {
   const { bash } = arrange($, on, { ...DOGFOOD, slop: () => 'missing' })
   const result = await bash(COMMIT)
-  expect(result.deny).toMatch(/check-writing-rules plugin is missing or disabled/)
+  expect(result.deny).toBeUndefined()
+  expect(result.context?.join(' ')).toMatch(/check-writing-rules plugin is missing or disabled/)
 })
 
-test('a commit staging a config instruction file is refused when the slopcheck tool errors', async ($, on) => {
+test('a commit staging a config instruction file warns and goes ahead when the slopcheck tool errors', async ($, on) => {
   const { bash } = arrange($, on, { ...DOGFOOD, slop: () => ({ isError: true, result: 'Error: boom', text: 'boom' }) })
   const result = await bash(COMMIT)
-  expect(result.deny).toBe('slopcheck failed: boom')
+  expect(result.deny).toBeUndefined()
+  expect(result.context).toEqual(['slopcheck failed: boom'])
 })
 
 test('a rewrite after two relative cds is denied with the fix', async ($, on) => {
