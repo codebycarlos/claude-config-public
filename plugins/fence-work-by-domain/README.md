@@ -25,13 +25,13 @@ A declaration with `"shared": true` lists only neutral entries and adds them to 
 | Session started in | A write to | Result |
 |---|---|---|
 | `~/Code/acme` | a file or repo `acme` owns | allowed |
-| `~/Code/acme` | a file or repo `zeta` owns | asks you first, whoever makes the call |
-| `~/Code/acme` | a commit, pull request, branch or tag carrying a `zeta` term, aimed at a repo `zeta` does not own | asks you first, whoever makes the call |
+| `~/Code/acme` | a file or repo `zeta` owns | the main session asks you first; a subagent is refused at once |
+| `~/Code/acme` | a commit, pull request, branch or tag carrying a `zeta` term, aimed at a repo `zeta` does not own | the same |
 | `~/Code/zeta` | the same, with the roles swapped | the same |
 
-When a declaration cannot be read, or no plugin declares a domain, the guard asks instead of letting the call through.
+When a declaration cannot be read, or no plugin declares a domain, the guard holds back every call that writes, by the same rule: the main session asks, a subagent is refused. A call that only reads still runs.
 
-The question is the engine's own permission dialog, so a subagent's call reaches you the same way the main session's does. If you refuse, or nobody can be asked, the agent is told that one call is refused, not the task, and to list that call in its final report.
+Only the main session asks, in the engine's own permission dialog. A subagent's call is never put to you, because the engine holds an asked call until someone answers, with no time limit, and a background agent would sit blocked on a dialog you may not see. The subagent reads a refusal at once. It names the rule, says only that one call is blocked, and tells the agent to carry on and list the call in its final report, so the main session can run it.
 
 ## Guides
 

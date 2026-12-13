@@ -42,6 +42,11 @@ function check($: any, tool: string, input: Record<string, unknown>) {
   return $.tool.check({ tool, input })
 }
 
+/** The same question as a subagent's loop raises it: with the loop's id. */
+function agentCheck($: any, tool: string, input: Record<string, unknown>) {
+  return $.tool.check({ tool, input, agentId: 'a1' })
+}
+
 test('a write outside the domain is put to a person', async ($, on) => {
   machine(on)
   const out = await check($, 'Write', { file_path: OUT, content: 'hello' })
@@ -168,4 +173,123 @@ test('a declaration that cannot be parsed puts the call to a person', async ($, 
   machine(on, {}, false, DOMAIN, '{ not json')
   const out = await check($, 'Write', { file_path: `${ROOT}/acme/a.txt`, content: 'hello' })
   expect(out.decision).toBe('ask')
+})
+
+// A subagent's call is never asked about: an asked call waits for a person with no time limit.
+
+test("a subagent's write outside the domain is refused at once, never asked", async ($, on) => {
+  machine(on)
+  const out = await agentCheck($, 'Write', { file_path: OUT, content: 'hello' })
+  expect(out.decision).toBe('deny')
+  expect(out.reason).toContain('writes outside the acme-data domain')
+  expect(out.reason).toContain(OUT)
+})
+
+test("a subagent's refusal says one call is blocked, who can run it, and to report it", async ($, on) => {
+  machine(on)
+  const out = await agentCheck($, 'Bash', { command: `echo hi > ${OUT}` })
+  expect(out.decision).toBe('deny')
+  expect(out.reason).toContain('Only this one call is blocked')
+  expect(out.reason).toContain('The main session can run it or approve it')
+  expect(out.reason).toContain('Carry on with your other work')
+  expect(out.reason).toContain('list this exact call')
+  expect(out.reason).toContain('final report')
+  expect(out.reason).not.toContain('A person has to approve it')
+})
+
+test("a subagent's refused call does not run", async ($, on) => {
+  machine(on)
+  const out = await $.tool.call({ tool: 'Write', file_path: OUT, content: 'hello', agentId: 'a1' })
+  expect(out.isError).toBe(true)
+  expect(out.text).toContain('Only this one call is blocked')
+})
+
+test("a subagent's write inside the domain, into scratch, and a read all pass", async ($, on) => {
+  machine(on)
+  const inside = await agentCheck($, 'Write', { file_path: `${ROOT}/acme/a.txt`, content: 'x' })
+  const scratch = await agentCheck($, 'Bash', { command: `touch ${ROOT}/scratch/a` })
+  const read = await agentCheck($, 'Bash', { command: `cd ${ROOT}/other && find . -type f | head -5; cat a.txt 2>/dev/null` })
+  expect(inside.decision).toBe('allow')
+  expect(scratch.decision).toBe('allow')
+  expect(read.decision).toBe('allow')
+})
+
+test("a subagent's write to a foreign connector is refused at once", async ($, on) => {
+  machine(on)
+  const out = await agentCheck($, 'mcp__mail__send_message', { body: 'x' })
+  expect(out.decision).toBe('deny')
+  expect(out.reason).toContain('Only this one call is blocked')
+})
+
+test("a subagent's commit carrying another domain's term is refused at once", async ($, on) => {
+  machine(on, {}, false, DOMAIN, ZETA)
+  const out = await agentCheck($, 'Bash', { command: 'git commit -m "zeta rollout"' })
+  expect(out.decision).toBe('deny')
+})
+
+test('the override variable lets a subagent through too', async ($, on) => {
+  machine(on, { CLAUDE_DOMAIN_OVERRIDE: '1' })
+  const out = await agentCheck($, 'Write', { file_path: OUT, content: 'hello' })
+  expect(out.decision).toBe('allow')
+})
+
+// What fails closed follows the same rule: the main session is asked, a subagent is refused.
+
+test('with a declaration that cannot be read a subagent is refused at once, with the reason', async ($, on) => {
+  machine(on, {}, false, '{ not json')
+  const out = await agentCheck($, 'Write', { file_path: `${ROOT}/acme/a.txt`, content: 'hello' })
+  expect(out.decision).toBe('deny')
+  expect(out.reason).toContain('The domain declarations cannot be read')
+  expect(out.reason).toContain('Only this one call is blocked')
+})
+
+test('with no declared domain a subagent is refused at once', async ($, on) => {
+  machine(on, {}, false, null)
+  const out = await agentCheck($, 'Bash', { command: `echo hi > ${ROOT}/acme/a.txt` })
+  expect(out.decision).toBe('deny')
+})
+
+const RIVAL = withRoot(JSON.stringify({ name: 'rival', folders: ['@ROOT@/acme'] }))
+
+test('when two domains own the start folder at one precedence the main session is asked', async ($, on) => {
+  machine(on, {}, false, DOMAIN, RIVAL)
+  const out = await check($, 'Write', { file_path: `${ROOT}/acme/a.txt`, content: 'hello' })
+  expect(out.decision).toBe('ask')
+  expect(out.reason).toContain('could not read the domain declarations')
+})
+
+test('when two domains own the start folder at one precedence a subagent is refused at once', async ($, on) => {
+  machine(on, {}, false, DOMAIN, RIVAL)
+  const out = await agentCheck($, 'Write', { file_path: `${ROOT}/acme/a.txt`, content: 'hello' })
+  expect(out.decision).toBe('deny')
+  expect(out.reason).toContain('Only this one call is blocked')
+})
+
+test('a guard that fails denies a subagent as it denies the main session', async ($, on) => {
+  machine(on, {}, true)
+  const out = await agentCheck($, 'Write', { file_path: `${ROOT}/acme/a.txt`, content: 'x' })
+  expect(out.decision).toBe('deny')
+})
+
+// A call that writes nothing cannot cross any fence, so it passes even with no usable declaration.
+
+test('with a declaration that cannot be read a command that only reads still passes', async ($, on) => {
+  machine(on, {}, false, '{ not json')
+  const command = `cd ${ROOT}/other && find . -type f | head -50; grep -rn acme . | cut -c1-170; cat a.json 2>/dev/null`
+  const main = await check($, 'Bash', { command })
+  const agent = await agentCheck($, 'Bash', { command })
+  const connector = await agentCheck($, 'mcp__mail__search_threads', { q: 'x' })
+  expect(main.decision).toBe('allow')
+  expect(agent.decision).toBe('allow')
+  expect(connector.decision).toBe('allow')
+})
+
+test('with a declaration that cannot be read a command that writes is still held back', async ($, on) => {
+  machine(on, {}, false, '{ not json')
+  const main = await check($, 'Bash', { command: `echo hi > ${ROOT}/acme/a.txt` })
+  const commit = await check($, 'Bash', { command: 'git commit -m "anything"' })
+  const connector = await check($, 'mcp__mail__send_message', { body: 'x' })
+  expect(main.decision).toBe('ask')
+  expect(commit.decision).toBe('ask')
+  expect(connector.decision).toBe('ask')
 })

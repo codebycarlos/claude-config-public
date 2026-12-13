@@ -31,7 +31,7 @@ Entries that are neutral to every domain, such as a folder every session may edi
 { "name": "everywhere", "shared": true, "neutral_folders": ["~/.claude/settings.json"] }
 ```
 
-A shared declaration owns nothing and has no terms, so it never fences anything. The guard refuses one that also lists `folders`, `scratch`, `repos`, `servers`, `terms`, `plugins` or `deny_unowned_start`: every call then asks until the file is fixed. A shared file that cannot be read makes every call ask too. With no domain declared, a shared declaration does nothing.
+A shared declaration owns nothing and has no terms, so it never fences anything. The guard refuses one that also lists `folders`, `scratch`, `repos`, `servers`, `terms`, `plugins` or `deny_unowned_start`: every call that writes is then held back until the file is fixed (the main session asks, a subagent is refused). A shared file that cannot be read does the same. With no domain declared, a shared declaration does nothing.
 
 ## An example with two domains
 
