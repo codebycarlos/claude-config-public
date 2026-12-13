@@ -1,5 +1,5 @@
 import { expect, test } from 'claude-code/testing'
-import { arrange, HOME, verdict, type Proc } from '../bash-command-common/testing'
+import { arrange, HOME, STRICT_POLICY, verdict, type Proc } from '../bash-command-common/testing'
 
 const ROOT = '/work/repo'
 const TIP = 'a'.repeat(40)
@@ -75,15 +75,15 @@ function eslintRepo(report: string) {
 }
 
 test('a push whose files fail eslint is refused with the findings', async ($, on) => {
-  const { bash, processes } = arrange($, on, { files: eslintFiles, proc: eslintRepo(warning), cwd: ROOT })
+  const { bash, processes } = arrange($, on, { policy: STRICT_POLICY, files: eslintFiles, proc: eslintRepo(warning), cwd: ROOT })
   const result = await bash(PUSH)
-  expect(result.deny).toMatch(/^CI runs eslint with --max-warnings=0 and these would fail it\./)
+  expect(result.deny).toMatch(/^The push lint \(node_modules\/\.bin\/eslint\) reports problems in these files\./)
   expect(result.deny).toMatch(/feat:\na\.ts\n {2}3:7 {2}warning {2}Replace x with y {2}prettier\/prettier/)
   expect(processes.find(argv => argv[0].endsWith('/eslint'))).toEqual([`${ROOT}/node_modules/.bin/eslint`, '--format', 'json', 'a.ts'])
 })
 
 test('a push whose files pass eslint goes through', async ($, on) => {
-  const { bash } = arrange($, on, { files: eslintFiles, proc: eslintRepo(clean), cwd: ROOT })
+  const { bash } = arrange($, on, { policy: STRICT_POLICY, files: eslintFiles, proc: eslintRepo(clean), cwd: ROOT })
   expect(verdict(await bash(PUSH))).toBe('allow')
 })
 
@@ -93,7 +93,7 @@ test('a push whose files pass eslint goes through', async ($, on) => {
 test('a push of a ref that is not checked out lints a throwaway worktree and removes it', async ($, on) => {
   const scratch = '/tmp/eslint-push-guard-x'
   const base = eslintRepo(warning)
-  const { bash, processes } = arrange($, on, {
+  const { bash, processes } = arrange($, on, { policy: STRICT_POLICY,
     files: { ...eslintFiles, [`${scratch}/a.ts`]: '' },
     dirs: [`${ROOT}/node_modules`],
     cwd: ROOT,
@@ -114,7 +114,7 @@ test('a push of a ref that is not checked out lints a throwaway worktree and rem
     },
   })
   const result = await bash(PUSH)
-  expect(result.deny).toMatch(/would fail it/)
+  expect(result.deny).toMatch(/reports problems/)
   expect(processes).toContainEqual(['ln', '-s', `${ROOT}/node_modules`, `${scratch}/node_modules`])
   expect(processes.some(argv => argv.includes('worktree') && argv.includes('add') && argv.includes(TIP))).toBe(true)
   expect(processes.some(argv => argv.includes('worktree') && argv.includes('remove'))).toBe(true)
@@ -124,7 +124,7 @@ test('a push of a ref that is not checked out lints a throwaway worktree and rem
 
 
 test('why-this-change hits arrive as a note before the push', async ($, on) => {
-  const { bash, processes } = arrange($, on, {
+  const { bash, processes } = arrange($, on, { policy: STRICT_POLICY,
     cwd: ROOT,
     pluginFiles: ['/scripts/why-this-change.py'],
     proc: repo({ extra: argv => (argv[0] === 'python3' ? { exitCode: 1, stdout: 'a.ts:4 a swallowed error' } : { stdout: '' }) }),
@@ -138,3 +138,15 @@ test('why-this-change hits arrive as a note before the push', async ($, on) => {
 
 
 
+
+test('no lint command declared means the push is not linted', async ($, on) => {
+  const { bash, processes } = arrange($, on, { files: eslintFiles, proc: eslintRepo(warning), cwd: ROOT })
+  expect(verdict(await bash(PUSH))).toBe('allow')
+  expect(processes.find(argv => argv[0].endsWith('/eslint'))).toBeUndefined()
+})
+
+test('lint_files_glob limits which changed files are linted', async ($, on) => {
+  const { bash, processes } = arrange($, on, { policy: { push: { lint_command: 'node_modules/.bin/eslint', lint_files_glob: 'src/**/*.{ts,tsx}' } }, files: eslintFiles, proc: eslintRepo(warning), cwd: ROOT })
+  expect(verdict(await bash(PUSH))).toBe('allow')
+  expect(processes.find(argv => argv[0].endsWith('/eslint'))).toBeUndefined()
+})

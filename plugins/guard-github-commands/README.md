@@ -6,7 +6,7 @@ Guards for git and GitHub work: commits, branches, pushes, merges and pull reque
 
 | Guard | What it does |
 |---|---|
-| Push guard | Refuses a merge from an agent, and force pushes without a lease |
+| Push guard | Refuses a merge where the domain says so, and pushes that empty or strand a branch |
 | Command guards | Block or rewrite risky `git` and `gh` commands |
 | PR text guards | Check descriptions and commit messages before they go out |
 | Stranded-work check | Warns about uncommitted work when you switch branch |
@@ -14,7 +14,7 @@ Guards for git and GitHub work: commits, branches, pushes, merges and pull reque
 ## Install
 
 ```text
-/plugin install guard-github-commands --marketplace codebycarlos/claude-config-public
+/plugin install guard-github-commands --marketplace <owner>/claude-config-public
 ```
 
 ## Try it
@@ -29,4 +29,5 @@ why-this-change main HEAD
 
 ## Guides
 
-- [Switches](docs/switches.md): the merge rule and the environment switches.
+- [Policy](docs/policy.md): the rules a domain declares and what each one does.
+- [Switches](docs/switches.md): the environment switches.

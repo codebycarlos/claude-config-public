@@ -1,3 +1,5 @@
+import type { Policy } from './policy'
+
 export type Run = { exitCode: number; stdout: string; stderr: string }
 
 export type Ctx = {
@@ -22,6 +24,7 @@ export type Ctx = {
   list: (path: string) => Promise<string[]>
   realpath: (path: string) => Promise<string | undefined>
   identity: () => Promise<Record<string, string>>
+  policy: () => Promise<Policy>
   identityPath: () => string
   transcriptPath: () => Promise<string>
   callerPid: () => Promise<number | undefined>

@@ -1,6 +1,7 @@
 import { configRepos } from '../../bash-command-common/config-repos'
 import { gitRuns, type GitRun } from '../../bash-command-common/shell'
-import { askSlopcheck } from '../../bash-command-common/slopcheck-tool'
+import { compile, type Policy } from '../../bash-command-common/policy'
+import { askChecker, checkerParts } from '../../bash-command-common/checker-tool'
 import type { Check, Ctx, Outcome } from '../../bash-command-common/types'
 
 const AGENT_NAMES = 'anthropic|claude|codex|copilot|cursor|gemini|openai'
@@ -9,27 +10,12 @@ const NOT_A_TICKET = new Set(['AES', 'GPT', 'COVID', 'CLIP', 'BERT', 'LLAMA', 'S
 const AGENT_AUTHOR = new RegExp(`\\b(?:${AGENT_NAMES})\\b|(?:^|[\\s<])noreply@|\\[bot\\]`, 'i')
 const ATTRIBUTION: [RegExp, string][] = [
   [/co-authored-by:\s*claude/i, 'an agent Co-Authored-By trailer'],
-  [/claude-session\s*:/i, 'a Claude-Session trailer'],
   [/generated with/i, "a 'Generated with' attribution line"],
   [/claude\.ai\/code/i, 'a claude.ai/code link'],
   [new RegExp(`co-authored-by:\\s*(?:${AGENT_NAMES})`, 'i'), 'an agent Co-Authored-By trailer'],
   [/\u{1F916}/u, 'the robot emoji agent attribution'],
 ]
-const SELF_REPORT: [RegExp, string][] = [
-  [/measured\s*\(/i, "a 'Measured (' line"],
-  [/verified against/i, "a 'Verified against' line"],
-  [/all cases pass/i, "an 'all cases pass' line"],
-  [/all (?:the )?tests? pass/i, "an 'all tests pass' line"],
-  [/(?:tested|verified) manually/i, "a 'tested manually' line"],
-  [/manually (?:tested|verified)/i, "a 'manually tested' line"],
-]
 const EMAIL = /[\w.+-]+@[\w.-]+\.\w+/g
-const DIFF_NARRATION: [RegExp, string][] = [
-  [/^\s*this (?:commit|change|patch|pr)\b/im, 'a "This commit" / "This change" opener'],
-  [/^\s*(?:key |summary of |list of )?(?:changes|files changed|what changed|changes made)\s*:?\s*$/im, 'a "Changes:" heading'],
-]
-const DIFF_BULLET = /^\s*(?:[-*\u2022]|\d+[.)])\s+(?:add(?:s|ed)?|updat(?:e|es|ed)|remov(?:e|es|ed)|delet(?:e|es|ed)|renam(?:e|es|ed)|mov(?:e|es|ed)|refactor(?:s|ed)?|fix(?:es|ed)?|chang(?:e|es|ed)|introduc(?:e|es|ed)|implement(?:s|ed)?|creat(?:e|es|ed)|replac(?:e|es|ed)|extract(?:s|ed)?|tweak(?:s|ed)?|adjust(?:s|ed)?|bump(?:s|ed)?|clean(?:s|ed)? up|simplif(?:y|ies|ied))\b/gim
-const DIFF_BULLET_LIMIT = 2
 const FOLD_OVERRIDE = 'CLAUDE_ALLOW_NEW_COMMIT'
 const BASE_CANDIDATES = ['origin/main', 'origin/master', 'main', 'master']
 
@@ -140,47 +126,30 @@ function identityProblem(segment: string[], tokens: string[], own: string): { ki
   return undefined
 }
 
-function narrationProblem(text: string) {
-  const body = text.includes('\n') ? text.slice(text.indexOf('\n') + 1) : ''
-  if (!body.trim()) {
-    return undefined
-  }
-  for (const [pattern, label] of DIFF_NARRATION) {
-    if (pattern.test(body)) {
-      return `Commit body carries ${label}, which restates the diff. Write it for the developer running git blame in two years: what was wrong, why this way, what they would otherwise rediscover. Or drop the body.`
-    }
-  }
-  if ((body.match(DIFF_BULLET) ?? []).length >= DIFF_BULLET_LIMIT) {
-    return 'Commit body lists the changes down a bullet list, which restates the diff. Write it for the developer running git blame in two years: what was wrong, why this way, what they would otherwise rediscover. Or drop the body.'
-  }
-  return undefined
-}
-
-export function messageProblem(text: string, skipTicket = false) {
+export function messageProblem(text: string, commit: NonNullable<Policy['commit']> = {}, skipTicket = false) {
   for (const [pattern, label] of ATTRIBUTION) {
-    if (skipTicket && label === 'a Claude-Session trailer') {
-      continue
-    }
     if (pattern.test(text)) {
       return `Commit message carries ${label}. No agent attribution in commits: drop the trailer and commit as the author.`
     }
   }
-  if (!skipTicket) {
+  for (const source of commit.deny_trailers ?? []) {
+    if (compile(source, 'im')?.test(text)) {
+      return `Commit message carries a trailer this domain refuses (${source}). Drop the trailer and commit as the author.`
+    }
+  }
+  if (commit.ticket_keys === 'deny' && !skipTicket) {
     for (const match of text.matchAll(TICKET_KEY)) {
       if (!NOT_A_TICKET.has(match[1])) {
         return `Commit message references the ticket ${match[0]}. Commits never carry ticket keys: name the work instead.`
       }
     }
   }
-  if (text.includes('\u2014') || text.includes('\u2013')) {
-    return 'Commit message contains an em or en dash. Use a comma, brackets or a hyphen instead.'
-  }
-  for (const [pattern, label] of SELF_REPORT) {
-    if (pattern.test(text)) {
-      return `Commit message contains ${label}. Test reports and measurements go in the chat summary, not the git history.`
+  for (const { pattern, message } of commit.style_patterns ?? []) {
+    if (compile(pattern, 'im')?.test(text)) {
+      return message
     }
   }
-  return narrationProblem(text)
+  return undefined
 }
 
 async function trunkBase(ctx: Ctx, root: string) {
@@ -273,6 +242,10 @@ async function foldProblem(ctx: Ctx, segment: string[], tokens: string[]) {
 }
 
 async function dogfoodProblem(ctx: Ctx) {
+  const tool = (await ctx.policy()).checker_tool
+  if (!tool) {
+    return undefined
+  }
   const top = await ctx.git(ctx.cwd, 'rev-parse', '--show-toplevel')
   const repos = await configRepos(ctx.home, path => ctx.read(path))
   if (!top || !repos.includes(top.trim().replace(/\/+$/, ''))) {
@@ -285,7 +258,7 @@ async function dogfoodProblem(ctx: Ctx) {
     if (!(await ctx.exists(path))) {
       continue
     }
-    const answer = await askSlopcheck(ctx.callTool, { file: path })
+    const answer = await askChecker(ctx.callTool, tool, { file: path })
     if ('problem' in answer) {
       return { note: answer.problem }
     }
@@ -306,7 +279,7 @@ async function dogfoodProblem(ctx: Ctx) {
     return undefined
   }
   const more = hits.length > 10 ? `\n... and ${hits.length - 10} more` : ''
-  return { deny: `${hits.length} confirmed slopcheck ${hits.length === 1 ? 'hit' : 'hits'} in the instruction files this commit stages. The rules have to pass their own checker.\n\n${hits.slice(0, 10).join('\n')}${more}` }
+  return { deny: `${hits.length} confirmed ${checkerParts(tool).name} ${hits.length === 1 ? 'hit' : 'hits'} in the instruction files this commit stages. The rules have to pass their own checker.\n\n${hits.slice(0, 10).join('\n')}${more}` }
 }
 
 export const commitGuard: Check = async ctx => {
@@ -338,7 +311,7 @@ export const commitGuard: Check = async ctx => {
     if (fold) {
       return { deny: fold }
     }
-    const problem = messageProblem(await messageText(ctx, segment), ctx.env.CLAUDE_ALLOW_TICKET_KEYS === '1')
+    const problem = messageProblem(await messageText(ctx, segment), (await ctx.policy()).commit, ctx.env.CLAUDE_ALLOW_TICKET_KEYS === '1')
     if (problem) {
       return { deny: problem }
     }

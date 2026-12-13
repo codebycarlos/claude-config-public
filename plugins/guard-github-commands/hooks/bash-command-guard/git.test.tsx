@@ -1,5 +1,5 @@
 import { expect, test } from 'claude-code/testing'
-import { arrange, HOME, verdict, type Proc } from '../bash-command-common/testing'
+import { arrange, HOME, STRICT_POLICY, verdict, type Proc } from '../bash-command-common/testing'
 
 type Scenario = {
   head: string
@@ -71,9 +71,26 @@ test('fixup, amend and the override skip the fold check', async ($, on) => {
 
 
 
-test('a commit without the switch refuses a ticket key', async ($, on) => {
+const TICKET_COMMIT = 'git commit -m "fix: ABC-12 stop the crash"'
+
+test('a domain that denies ticket keys refuses one without the switch', async ($, on) => {
+  const { bash } = arrange($, on, { policy: STRICT_POLICY })
+  expect(verdict(await bash(TICKET_COMMIT))).toBe('deny')
+})
+
+test('the switch lets a ticket key through under a domain that denies it', async ($, on) => {
+  const { bash } = arrange($, on, { policy: STRICT_POLICY, env: { CLAUDE_ALLOW_TICKET_KEYS: '1' } })
+  expect(verdict(await bash(TICKET_COMMIT))).toBe('allow')
+})
+
+test('a ticket key passes in a session no domain owns', async ($, on) => {
   const { bash } = arrange($, on)
-  expect(verdict(await bash('git commit -m "fix: ABC-12 stop the crash"'))).toBe('deny')
+  expect(verdict(await bash(TICKET_COMMIT))).toBe('allow')
+})
+
+test('a ticket key passes in a domain that allows it', async ($, on) => {
+  const { bash } = arrange($, on, { policy: { commit: { ticket_keys: 'allow' } } })
+  expect(verdict(await bash(TICKET_COMMIT))).toBe('allow')
 })
 
 const DOGFOOD = {
@@ -95,26 +112,26 @@ const DOGFOOD = {
 
 test('a commit staging a config instruction file with slopcheck hits is refused', async ($, on) => {
   const report = ['slopcheck (exit 1):', 'CONFIRMED (fix these)', '  WRITING.md:3 a banned phrase', '    detail', '', 'WATCHLIST'].join('\n')
-  const { bash, slopCalls } = arrange($, on, { ...DOGFOOD, slop: () => ({ result: report }) })
+  const { bash, slopCalls } = arrange($, on, { ...DOGFOOD, policy: STRICT_POLICY, slop: () => ({ result: report }) })
   const result = await bash(COMMIT)
-  expect(result.deny).toMatch(/^1 confirmed slopcheck hit in the instruction files this commit stages\./)
+  expect(result.deny).toMatch(/^1 confirmed check hit in the instruction files this commit stages\./)
   expect(result.deny).toMatch(/WRITING\.md:3 a banned phrase/)
   expect(slopCalls).toHaveLength(1)
   expect(slopCalls[0].file).toBe('/work/setup/WRITING.md')
 })
 
 test('a commit staging a config instruction file warns and goes ahead when the slopcheck tool is missing', async ($, on) => {
-  const { bash } = arrange($, on, { ...DOGFOOD, slop: () => 'missing' })
+  const { bash } = arrange($, on, { ...DOGFOOD, policy: STRICT_POLICY, slop: () => 'missing' })
   const result = await bash(COMMIT)
   expect(result.deny).toBeUndefined()
-  expect(result.context?.join(' ')).toMatch(/check-writing-rules plugin is missing or disabled/)
+  expect(result.context?.join(' ')).toMatch(/acme-writing plugin is missing or disabled/)
 })
 
 test('a commit staging a config instruction file warns and goes ahead when the slopcheck tool errors', async ($, on) => {
-  const { bash } = arrange($, on, { ...DOGFOOD, slop: () => ({ isError: true, result: 'Error: boom', text: 'boom' }) })
+  const { bash } = arrange($, on, { ...DOGFOOD, policy: STRICT_POLICY, slop: () => ({ isError: true, result: 'Error: boom', text: 'boom' }) })
   const result = await bash(COMMIT)
   expect(result.deny).toBeUndefined()
-  expect(result.context).toEqual(['slopcheck failed: boom'])
+  expect(result.context).toEqual(['check failed: boom'])
 })
 
 test('a rewrite after two relative cds is denied with the fix', async ($, on) => {
@@ -137,7 +154,18 @@ test('plain git commands and a lone rewrite pass', async ($, on) => {
 const TRAILER = "git commit -m 'docs: x' -m 'Claude-Session: 8aa757f9'"
 
 
-test('a Claude-Session trailer is refused without the switch', async ($, on) => {
+test('a trailer the domain declares is refused', async ($, on) => {
+  const { bash } = arrange($, on, { policy: STRICT_POLICY })
+  expect((await bash(TRAILER)).deny).toMatch(/^Commit message carries a trailer this domain refuses/)
+})
+
+test('the same trailer passes in a session no domain owns', async ($, on) => {
   const { bash } = arrange($, on, {})
-  expect((await bash(TRAILER)).deny).toBe('Commit message carries a Claude-Session trailer. No agent attribution in commits: drop the trailer and commit as the author.')
+  expect(verdict(await bash(TRAILER))).toBe('allow')
+})
+
+test('no checker tool declared means no instruction file check and no call', async ($, on) => {
+  const { bash, slopCalls } = arrange($, on, { ...DOGFOOD, policy: { ...STRICT_POLICY, checker_tool: undefined }, slop: () => ({ result: 'CONFIRMED (fix these)\n  WRITING.md:3 x\n' }) })
+  expect(verdict(await bash(COMMIT))).toBe('allow')
+  expect(slopCalls).toEqual([])
 })

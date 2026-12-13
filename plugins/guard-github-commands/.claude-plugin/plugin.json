@@ -1,8 +1,7 @@
 {
   "name": "guard-github-commands",
-  "version": "1.17.1",
+  "version": "1.18.0",
   "description": "GitHub guards: Bash command guards and rewrites, push, merge and PR-text guards and the stranded-work check",
-  "dependencies": ["check-writing-rules"],
   "author": {
     "name": "claude-config-public"
   }

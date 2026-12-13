@@ -8,8 +8,9 @@ for (const [flagged, name, reply] of CASES) {
   })
 }
 
-async function setup($: any, on: any) {
+async function setup($: any, on: any, people: string | undefined = 'CodeRabbit') {
   const submitted: string[] = []
+  on('env.get', (_: any, e: any) => ({ value: e.name === 'CLAUDE_ATTRIBUTION_PEOPLE' ? people : undefined }))
   on('session.start', (_: any, e: any) => ({ cwd: e.cwd }))
   on('prompt.submit', (_: any, e: any) => {
     if (e.origin?.kind === 'plugin' || e.text.startsWith('Your last reply')) {
@@ -66,4 +67,14 @@ test('a turn that did not end in an answer is skipped', async ($, on) => {
   await prompt($, 'what did they say')
   await done($, CLAIM, { reason: 'error' })
   expect(submitted.length).toBe(0)
+})
+
+test('with no names declared a named person is not a claim, a pronoun still is', async ($, on) => {
+  const submitted = await setup($, on, '')
+  await prompt($, 'what did they say')
+  await done($, CLAIM)
+  expect(submitted.length).toBe(0)
+  await prompt($, 'again')
+  await done($, 'He argued for that bound on #101.')
+  expect(submitted.length).toBe(1)
 })

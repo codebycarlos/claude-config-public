@@ -30,16 +30,17 @@ export const register: Register = on => {
 
 async function loadPeople($: any): Promise<Set<string>> {
   const found = new Set(DEFAULT_PEOPLE)
-  const home = (await $.env.get('HOME').catch(() => undefined)) ?? ''
-  const base = `${home}/.claude`
-  try {
-    for (const project of await $.fs.list(`${base}/projects`)) {
-      const file = `${base}/projects/${project.name}/memory/github-login-name-map.md`
-      if (await $.fs.exists(file)) {
-        for (const name of mapNames(await $.fs.read(file))) found.add(name)
-      }
-    }
-  } catch {}
-  found.delete('Code')
+  const listed = ((await $.env.get('CLAUDE_ATTRIBUTION_PEOPLE').catch(() => undefined)) as string | undefined) ?? ''
+  for (const name of listed.split(',')) {
+    if (name.trim()) found.add(name.trim())
+  }
+  const home = ((await $.env.get('HOME').catch(() => undefined)) as string | undefined) ?? ''
+  const file = ((await $.env.get('CLAUDE_ATTRIBUTION_MAP').catch(() => undefined)) as string | undefined) ?? ''
+  const map = file.replace(/^~(?=\/)/, home)
+  if (map) {
+    try {
+      for (const name of mapNames(await $.fs.read(map))) found.add(name)
+    } catch {}
+  }
   return found
 }

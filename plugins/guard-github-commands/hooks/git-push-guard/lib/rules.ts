@@ -1,5 +1,6 @@
 import { configRepos } from '../../bash-command-common/config-repos'
-import { askSlopcheck } from '../../bash-command-common/slopcheck-tool'
+import { loadPolicy } from '../../bash-command-common/policy'
+import { askChecker } from '../../bash-command-common/checker-tool'
 import { exportedNames, namedHashes } from './parse'
 
 export type Run = { exitCode: number; stdout: string; stderr: string }
@@ -229,8 +230,8 @@ export async function strandingPush(host: Host, dir: string, remote: string, tar
   return undefined
 }
 
-async function privateSetupHit(host: Host, text: string) {
-  const answer = await askSlopcheck(host.callTool, { text, mode: 'outward' })
+async function privateSetupHit(host: Host, tool: string, text: string) {
+  const answer = await askChecker(host.callTool, tool, { text, mode: 'outward' })
   if ('problem' in answer) {
     return { hit: undefined, problem: answer.problem }
   }
@@ -246,6 +247,10 @@ async function ownNewCommits(host: Host, dir: string, remote: string, local: str
 
 export async function leakingPush(host: Host, dir: string, remote: string, targetsIn: Target[]) {
   if ((await host.env('CLAUDE_OWN_REPO')) === '1') {
+    return undefined
+  }
+  const tool = (await loadPolicy(host.callTool)).checker_tool
+  if (!tool) {
     return undefined
   }
   const top = (await git(host, dir, 'rev-parse', '--show-toplevel')) ?? ''
@@ -267,7 +272,7 @@ export async function leakingPush(host: Host, dir: string, remote: string, targe
       if (!message) {
         continue
       }
-      const { hit, problem } = await privateSetupHit(host, message)
+      const { hit, problem } = await privateSetupHit(host, tool, message)
       if (problem) {
         return `${problem} Set CLAUDE_ALLOW_LEAKING_PUSH=1 to push without the commit-message check.`
       }

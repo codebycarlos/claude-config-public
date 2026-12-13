@@ -1,19 +1,19 @@
 import type { Register } from 'claude-code'
+import { loadPolicy } from '../bash-command-common/policy'
 import { splitWords } from '../bash-command-common/shell'
 
 type Verdict = { deny: string } | { note: string } | undefined
 type Kind = 'read' | 'write'
 
-const SKILL_NAME = /(^|:)manage-pull-requests$/
-const PLUGIN_KEY = /^manage-(?:[a-z]+-)?pull-requests@/
 const OPERATORS = new Set(['|', '||', '&&', ';', '&', '(', ')', '{', '}', '|&'])
 const READ_VERBS = new Set(['view', 'list', 'diff', 'status', 'checks', 'watch', 'search', 'browse'])
 const NON_WRITE_GROUPS = new Set(['auth', 'search', 'help'])
 const WRITE_FLAGS = new Set(['-f', '-F', '--field', '--raw-field', '--input'])
 const METHOD = /^(?:-X|--method)=?(\w*)$/
 
-const WRITE_REASON = 'This command writes to GitHub, and the manage-pull-requests skill is not loaded. Invoke it with the Skill tool, then run this command again.'
-const NUDGE = 'The manage-pull-requests skill is not loaded. Invoke it before any push, pull request change, review or reply.'
+const writeReason = (skill: string) => `This command writes to GitHub, and the ${skill} skill is not loaded. Invoke it with the Skill tool, then run this command again.`
+const nudge = (skill: string) => `The ${skill} skill is not loaded. Invoke it before any push, pull request change, review or reply.`
+const endsWithSkill = (skill: string) => new RegExp(`(^|:)${skill.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`)
 
 const nudged = new Set<string>()
 const loadedSessions = new Set<string>()
@@ -88,9 +88,10 @@ export function githubCalls(command: string): Kind[] {
   return kinds
 }
 
-async function skillEnabled($: any, cwd: string) {
+async function skillEnabled($: any, cwd: string, plugin: string) {
+  const home = (((await $.env.get('HOME')) as string | undefined) ?? '').replace(/\/+$/, '')
   let here = cwd
-  for (;;) {
+  while (here !== home) {
     for (const name of ['settings.local.json', 'settings.json']) {
       const text = await $.fs.read(`${here}/.claude/${name}`, { as: 'text' }).catch(() => undefined)
       if (typeof text !== 'string') {
@@ -102,7 +103,7 @@ async function skillEnabled($: any, cwd: string) {
       } catch {
         continue
       }
-      if (Object.entries(plugins).some(([key, value]) => PLUGIN_KEY.test(key) ? value === true : false)) {
+      if (plugins[plugin] === true) {
         return true
       }
     }
@@ -112,9 +113,11 @@ async function skillEnabled($: any, cwd: string) {
     }
     here = parent
   }
+  return false
 }
 
-async function skillLoaded($: any, session: string) {
+async function skillLoaded($: any, session: string, skill: string) {
+  const named = endsWithSkill(skill)
   if (loadedSessions.has(session)) {
     return true
   }
@@ -125,7 +128,7 @@ async function skillLoaded($: any, session: string) {
   for (const message of messages) {
     for (const use of message.toolUses ?? []) {
       if (use.tool === 'Skill') {
-        if (SKILL_NAME.test(String(use.input?.skill ?? ''))) {
+        if (named.test(String(use.input?.skill ?? ''))) {
           loadedSessions.add(session)
           return true
         }
@@ -140,22 +143,26 @@ export async function decide($: any, command: string): Promise<Verdict> {
   if (kinds.size === 0) {
     return undefined
   }
+  const required = (await loadPolicy(input => $.tool.call(input))).workflow?.required_skill
+  if (!required) {
+    return undefined
+  }
   const cwd = (await $.session.cwd()) as string
-  if (!(await skillEnabled($, cwd))) {
+  if (!(await skillEnabled($, cwd, required.plugin))) {
     return undefined
   }
   const session = String(await $.session.id())
-  if (await skillLoaded($, session)) {
+  if (await skillLoaded($, session, required.skill)) {
     return undefined
   }
   if (kinds.has('write')) {
-    return { deny: WRITE_REASON }
+    return { deny: writeReason(required.skill) }
   }
   if (nudged.has(session)) {
     return undefined
   }
   nudged.add(session)
-  return { note: NUDGE }
+  return { note: nudge(required.skill) }
 }
 
 export const register: Register = on => {

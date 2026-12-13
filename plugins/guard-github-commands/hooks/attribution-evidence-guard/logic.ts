@@ -9,8 +9,8 @@
 // quote. A summary of the thread is not enough, since the summary is what goes
 // wrong.
 //
-// Names come from the default list and the GitHub login map in memory, so no
-// name is written here.
+// Names come from the CLAUDE_ATTRIBUTION_PEOPLE list and the GitHub login map that
+// CLAUDE_ATTRIBUTION_MAP points at, so no name is written here.
 
 const VERB = new RegExp(
   '\\b(?:argued|said|asked(?: for)?|pushed (?:back|for)|wanted|suggested|objected|raised|rejected|' +
@@ -25,7 +25,7 @@ const QUOTE = /^\s*>\s*\S|["“][^"”\n]{20,}["”]/m
 const QUOTE_AT_START = /^(?:\s*>\s*\S|["“][^"”\n]{20,}["”])/
 const SENTENCE = /(?<=[.!?])\s+(?=[A-Z*`\[])/
 
-export const DEFAULT_PEOPLE = ['CodeRabbit']
+export const DEFAULT_PEOPLE: string[] = []
 
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 

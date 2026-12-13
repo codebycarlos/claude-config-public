@@ -1,4 +1,5 @@
 import type { Register } from 'claude-code'
+import { loadPolicy, type Policy } from './policy'
 import { splitRaw, splitWords } from './shell'
 import type { Check, Ctx } from './types'
 
@@ -17,6 +18,7 @@ export function registerBash(on: Parameters<Register>[0], checks: Check[]) {
     const identityFile = (await $.env.get('CLAUDE_IDENTITY')) || `${home}/.claude/identity.json`
     const cwd = await $.session.cwd()
     let identityCache: Record<string, string> | undefined
+    let policyCache: Policy | undefined
 
     const base = {
       cwd,
@@ -89,6 +91,10 @@ export function registerBash(on: Parameters<Register>[0], checks: Check[]) {
       isFile: async path => (await base.stat(path))?.kind === 'file',
       isDir: async path => (await base.stat(path))?.kind === 'dir',
       size: async path => (await base.stat(path))?.size ?? 0,
+      policy: async () => {
+        policyCache ??= await loadPolicy(input => $.tool.call(input))
+        return policyCache
+      },
       identity: async () => {
         if (!identityCache) {
           try {

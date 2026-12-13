@@ -1,11 +1,12 @@
 import type { Register } from 'claude-code'
+import { loadPolicy } from '../bash-command-common/policy'
 import { splitWords } from '../bash-command-common/shell'
 import { commandOverrides, dirCandidates, isDryRun, isForce, pushTargets, subcommands } from './lib/parse'
 import { emptyingPush, isOwnRepo, leakingPush, strandingPush, uncheckedStackPush, unknownHash, type Host } from './lib/rules'
 
 type Verdict = { deny: string } | { note: string } | undefined
 
-const MERGE_REASON = "Never merge from an agent: the repo's own rules say when a merge is allowed. Hand the author the exact command instead."
+const MERGE_REASON = "This domain's rules do not let an agent merge. Hand the author the exact command instead."
 
 export async function decide($: any, command: string): Promise<Verdict> {
   const mentionsGithubWork = command.includes('push') || command.includes('pr ')
@@ -126,10 +127,11 @@ export async function decide($: any, command: string): Promise<Verdict> {
     }
   }
 
-  const mergeNeedsOwner = merges.length > 0 ? !(await allowed('CLAUDE_ALLOW_MERGE')) : false
+  const mergeRule = merges.length > 0 ? (await loadPolicy(host.callTool)).merge : undefined
+  const mergeNeedsOwner = mergeRule?.deny_gh_merge === true ? !(await allowed('CLAUDE_ALLOW_MERGE')) : false
   if (mergeNeedsOwner) {
     if (!(await isOwnRepo(host, await directory()))) {
-      return { deny: MERGE_REASON }
+      return { deny: mergeRule?.reason ?? MERGE_REASON }
     }
   }
 

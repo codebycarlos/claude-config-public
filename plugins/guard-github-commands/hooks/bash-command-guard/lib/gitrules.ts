@@ -1,42 +1,23 @@
 import { basename, gitRuns, splitRaw } from '../../bash-command-common/shell'
 import { targetPlan } from '../../bash-command-common/target'
+import { compile, type Policy } from '../../bash-command-common/policy'
 import type { Check } from '../../bash-command-common/types'
 
 const CREATE_OPTS = new Set(['-b', '-B', '-c', '-C'])
 const BRANCH_NON_CREATE = new Set(['-l', '--list', '-d', '-D', '--delete', '-m', '-M', '--move', '-a', '--all', '-r', '--remotes', '-v', '-vv', '--verbose', '--show-current', '--merged', '--no-merged', '--contains', '--no-contains', '--points-at', '--sort', '--format', '--edit-description', '--set-upstream-to', '-u', '--unset-upstream', '--copy', '-c', '-C'])
-const REQUIRED_FORM = 'Branch names must be flat <ticket-key>-<slug>, all lower case, for example ab-123-login-timeout.'
-const RELEASE_BRANCH = /^release\/[a-z0-9]+(-[a-z0-9]+)*\/\d+\.\d+\.\d+$/
-const BARE_TICKET = /^[A-Za-z]{2,5}-\d+$/
-const UPPER_TICKET = /^[A-Za-z]*[A-Z][A-Za-z]*-\d+/
-const AGENT_PREFIX = /^(claude|codex|gemini|copilot|cursor|agent|bot|ai|assistant)[/-]/i
 
-function looksGenerated(name: string) {
-  const parts = name.split('-')
-  if (parts.length < 3) {
-    return false
-  }
-  const tail = parts[parts.length - 1]
-  return /^[0-9a-f]{4,12}$/.test(tail) && /\d/.test(tail) && parts.slice(0, -1).every(part => /^[a-z]+$/.test(part))
-}
-
-export function branchNameProblem(name: string) {
-  if (RELEASE_BRANCH.test(name)) {
+export function branchNameProblem(name: string, rule: NonNullable<Policy['branch']>) {
+  const release = compile(rule.release_pattern)
+  if (release?.test(name)) {
     return undefined
   }
-  if (name.includes('/')) {
-    return `'${name}' has a slash in it. Slashed refs become directories and collide on a case-insensitive filesystem, breaking fetch for the whole team. ${REQUIRED_FORM}`
+  const prefix = (rule.deny_prefixes ?? []).find(denied => name.startsWith(denied))
+  if (prefix) {
+    return `'${name}' starts with '${prefix}', which this domain's branch rules refuse.`
   }
-  if (AGENT_PREFIX.test(name)) {
-    return `'${name}' carries an agent prefix. ${REQUIRED_FORM}`
-  }
-  if (BARE_TICKET.test(name)) {
-    return `'${name}' is a ticket key with no slug describing the work. ${REQUIRED_FORM}`
-  }
-  if (looksGenerated(name)) {
-    return `'${name}' is an auto-generated name. Name the branch after the ticket and the work. ${REQUIRED_FORM}`
-  }
-  if (UPPER_TICKET.test(name)) {
-    return `'${name}' has an upper-case ticket key. ${REQUIRED_FORM}`
+  const pattern = compile(rule.pattern)
+  if (pattern && !pattern.test(name)) {
+    return `'${name}' does not match this domain's branch naming rule: ${rule.pattern}`
   }
   return undefined
 }
@@ -88,17 +69,18 @@ function forcedWithoutStartPoint(sub: string, args: string[]) {
   return positional.length < 2 || positional[1] === ''
 }
 
-export const branchGuard: Check = ctx => {
+export const branchGuard: Check = async ctx => {
   const { command, raw } = ctx
   if (!command.includes('git') || !['checkout', 'switch', 'branch', 'worktree'].some(word => command.includes(word)) || !raw) {
     return undefined
   }
+  const rule = (await ctx.policy()).branch
   for (const { sub, args } of gitRuns(raw)) {
     if (forcedWithoutStartPoint(sub, args)) {
       return { deny: '`git branch -f <name>` with no start point resets the branch to HEAD, usually main, and a variable that expanded to nothing looks exactly like this. Give the commit explicitly, and check it is not empty first.' }
     }
-    for (const name of candidateNames(sub, args)) {
-      const found = branchNameProblem(name)
+    for (const name of rule ? candidateNames(sub, args) : []) {
+      const found = branchNameProblem(name, rule!)
       if (found) {
         return { deny: found }
       }

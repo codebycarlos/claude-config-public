@@ -1,3 +1,4 @@
+import { compile } from '../../bash-command-common/policy'
 import { splitWords } from '../../bash-command-common/shell'
 import type { Check, Ctx } from '../../bash-command-common/types'
 
@@ -88,10 +89,22 @@ const extension = (path: string) => {
   return dot > 0 ? name.slice(dot) : ''
 }
 
-function lintable(files: string[]) {
+export function globPattern(glob: string) {
+  const body = glob
+    .replace(/[.+^$()|\\]/g, '\\$&')
+    .replace(/\{([^}]*)\}/g, (_, list: string) => `(?:${list.split(',').join('|')})`)
+    .replace(/\*\*\//g, '\u0000')
+    .replace(/\*/g, '[^/]*')
+    .replace(/\u0000/g, '(?:.*/)?')
+  return compile(`^${body}$`)
+}
+
+function lintable(files: string[], glob: string | undefined) {
+  const matches = glob ? globPattern(glob) : undefined
   return [...new Set(files)]
     .sort()
     .filter(path => path && EXTENSIONS.has(extension(path)) && !SKIP_PARTS.some(part => `/${path}`.includes(part)) && !(path.split('/').pop() ?? '').startsWith('.eslintrc'))
+    .filter(path => (matches ? matches.test(path) : true))
     .slice(0, MAX_FILES)
 }
 
@@ -124,7 +137,7 @@ async function notConfigured(ctx: Ctx, checkout: string, path: string) {
 
 type EslintMessage = { message?: string; severity?: number; line?: number; column?: number; ruleId?: string | null }
 
-async function lint(ctx: Ctx, checkout: string, files: string[]): Promise<{ code: number; lines: string[] }> {
+async function lint(ctx: Ctx, command: string[], checkout: string, files: string[]): Promise<{ code: number; lines: string[] }> {
   const present: string[] = []
   for (const file of files) {
     if (await ctx.isFile(`${checkout}/${file}`)) {
@@ -134,7 +147,8 @@ async function lint(ctx: Ctx, checkout: string, files: string[]): Promise<{ code
   if (present.length === 0) {
     return { code: 0, lines: [] }
   }
-  const run = await ctx.run([`${checkout}/node_modules/.bin/eslint`, '--format', 'json', ...present], { cwd: checkout, timeoutMs: 240000 })
+  const [exe, ...args] = command
+  const run = await ctx.run([exe.startsWith('/') ? exe : `${checkout}/${exe}`, ...args, '--format', 'json', ...present], { cwd: checkout, timeoutMs: 240000 })
   if (!run) {
     return { code: 2, lines: [] }
   }
@@ -172,16 +186,17 @@ export const eslintPushGuard: Check = async ctx => {
   if (ctx.env.CLAUDE_SKIP_ESLINT_PUSH_GUARD === '1') {
     return undefined
   }
+  const rule = (await ctx.policy()).push
+  const command = rule?.lint_command?.split(/\s+/).filter(Boolean) ?? []
+  if (command.length === 0) {
+    return undefined
+  }
   const invocations = pushInvocations(ctx.command)
   if (invocations.length === 0) {
     return undefined
   }
   const root = await ctx.git(ctx.cwd, 'rev-parse', '--show-toplevel')
-  if (!root || !(await ctx.isFile(`${root}/node_modules/.bin/eslint`))) {
-    return undefined
-  }
-  const bun = await ctx.run(['/bin/sh', '-c', 'command -v bun'])
-  if (!bun || bun.exitCode !== 0) {
+  if (!root || !(await ctx.isFile(command[0].startsWith('/') ? command[0] : `${root}/${command[0]}`))) {
     return undefined
   }
   const current = await ctx.git(root, 'symbolic-ref', '--short', '-q', 'HEAD')
@@ -197,13 +212,13 @@ export const eslintPushGuard: Check = async ctx => {
       if (!base || base === tip) {
         continue
       }
-      const files = lintable(((await ctx.git(root, 'diff', '--name-only', base, tip)) ?? '').split('\n'))
+      const files = lintable(((await ctx.git(root, 'diff', '--name-only', base, tip)) ?? '').split('\n'), rule?.lint_files_glob)
       if (files.length === 0) {
         continue
       }
       let result: { code: number; lines: string[] }
       if (tip === headSha && !(await ctx.git(root, 'status', '--porcelain', '--', ...files))) {
-        result = await lint(ctx, root, files)
+        result = await lint(ctx, command, root, files)
       } else {
         const made = await ctx.run(['mktemp', '-d', '-t', 'eslint-push-guard'])
         const scratch = made?.stdout.trim()
@@ -215,7 +230,7 @@ export const eslintPushGuard: Check = async ctx => {
           if (await ctx.isDir(`${root}/node_modules`)) {
             await ctx.run(['ln', '-s', `${root}/node_modules`, `${scratch}/node_modules`])
           }
-          result = await lint(ctx, scratch, files)
+          result = await lint(ctx, command, scratch, files)
         } finally {
           await ctx.git(root, 'worktree', 'remove', '--force', scratch)
           await ctx.run(['rm', '-rf', scratch])
@@ -227,7 +242,7 @@ export const eslintPushGuard: Check = async ctx => {
     }
   }
   return failures.length
-    ? { deny: 'CI runs eslint with --max-warnings=0 and these would fail it. Fix them (bun run eslint <files> --fix clears prettier and import-order warnings), amend, then push.\n\n' + failures.join('\n\n') }
+    ? { deny: `The push lint (${command.join(' ')}) reports problems in these files. Fix them, amend, then push.\n\n` + failures.join('\n\n') }
     : undefined
 }
 

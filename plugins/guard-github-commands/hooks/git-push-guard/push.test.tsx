@@ -1,5 +1,5 @@
 import { expect, test } from 'claude-code/testing'
-import { arrange, verdict, type Proc } from '../bash-command-common/testing'
+import { arrange, verdict, type Proc, STRICT_POLICY } from '../bash-command-common/testing'
 import { register } from './register'
 import { exportedNames } from './lib/parse'
 import { pushTargets } from './lib/parse'
@@ -36,7 +36,7 @@ const theirs = { 'remote get-url --push origin': 'git@github.com:somebody-else/t
 const mine = { 'remote get-url --push origin': 'git@github.com:me/thing.git' }
 
 test('read-only commands pass', async ($, on) => {
-  const { bash } = arrange($, on, { proc: world(), cwd: ROOT })
+  const { bash } = arrange($, on, { policy: STRICT_POLICY, proc: world(), cwd: ROOT })
   expect(verdict(await bash('gh pr view 123'))).toBe('allow')
   expect(verdict(await bash('git push --dry-run origin HEAD'))).toBe('allow')
   expect(verdict(await bash('git push -n origin HEAD'))).toBe('allow')
@@ -44,45 +44,45 @@ test('read-only commands pass', async ($, on) => {
 })
 
 test('gh pr merge is refused in a repo that is not the author’s own', async ($, on) => {
-  const { bash } = arrange($, on, { proc: world(theirs), cwd: ROOT })
+  const { bash } = arrange($, on, { policy: STRICT_POLICY, proc: world(theirs), cwd: ROOT })
   const result = await bash('gh pr merge 123 --squash')
   expect(result.deny).toMatch(/^Never merge from an agent/)
 })
 
 test('gh pr merge is refused when the remote cannot be read', async ($, on) => {
-  const { bash } = arrange($, on, { proc: world(), cwd: ROOT })
+  const { bash } = arrange($, on, { policy: STRICT_POLICY, proc: world(), cwd: ROOT })
   expect(verdict(await bash('gh pr merge 123 --squash'))).toBe('deny')
 })
 
 test('gh pr merge with a repo flag is still a merge', async ($, on) => {
-  const { bash } = arrange($, on, { proc: world(theirs), cwd: ROOT })
+  const { bash } = arrange($, on, { policy: STRICT_POLICY, proc: world(theirs), cwd: ROOT })
   expect(verdict(await bash('gh -R some/repo pr merge 123'))).toBe('deny')
 })
 
 test('gh pr merge passes in the author’s own repo', async ($, on) => {
-  const { bash } = arrange($, on, { proc: world(mine), cwd: ROOT })
+  const { bash } = arrange($, on, { policy: STRICT_POLICY, proc: world(mine), cwd: ROOT })
   expect(verdict(await bash('gh pr merge 123 --squash'))).toBe('allow')
 })
 
 test('gh pr merge passes with CLAUDE_OWN_REPO in the environment', async ($, on) => {
-  const { bash } = arrange($, on, { proc: world(theirs), cwd: ROOT, env: { CLAUDE_OWN_REPO: '1' } })
+  const { bash } = arrange($, on, { policy: STRICT_POLICY, proc: world(theirs), cwd: ROOT, env: { CLAUDE_OWN_REPO: '1' } })
   expect(verdict(await bash('gh pr merge 123 --squash'))).toBe('allow')
 })
 
 test('an override typed before the command counts like one in the environment', async ($, on) => {
-  const { bash } = arrange($, on, { proc: world(theirs), cwd: ROOT })
+  const { bash } = arrange($, on, { policy: STRICT_POLICY, proc: world(theirs), cwd: ROOT })
   expect(verdict(await bash('CLAUDE_ALLOW_MERGE=1 gh pr merge 123 --squash'))).toBe('allow')
 })
 
 test('a merge in a later command is found', async ($, on) => {
-  const { bash } = arrange($, on, { proc: world(theirs), cwd: ROOT })
+  const { bash } = arrange($, on, { policy: STRICT_POLICY, proc: world(theirs), cwd: ROOT })
   expect(verdict(await bash('echo done && gh pr merge 5'))).toBe('deny')
 })
 
 const leaseOn = (sha: string) => `push --force-with-lease=feature:${sha} origin HEAD:feature`
 
 test('a push naming a hash the repo does not hold is refused', async ($, on) => {
-  const { bash } = arrange($, on, { proc: world({ ...theirs, [`cat-file -e ${REAL.slice(0, 10)}^{commit}`]: '' }), cwd: ROOT })
+  const { bash } = arrange($, on, { policy: STRICT_POLICY, proc: world({ ...theirs, [`cat-file -e ${REAL.slice(0, 10)}^{commit}`]: '' }), cwd: ROOT })
   const full = await bash(`git push --force-with-lease=feature:${REAL.slice(0, 10)} origin ${INVENTED}:refs/heads/feature`)
   expect(full.deny).toMatch(new RegExp(`^\`${INVENTED}\` is not a commit this repo holds`))
   const lease = await bash(`git ${leaseOn(INVENTED)}`)
@@ -90,17 +90,17 @@ test('a push naming a hash the repo does not hold is refused', async ($, on) => 
 })
 
 test('a push naming a hash the repo holds passes the hash check', async ($, on) => {
-  const { bash } = arrange($, on, { proc: world({ ...theirs, [`cat-file -e ${REAL}^{commit}`]: '' }), cwd: ROOT, env: { CLAUDE_ALLOW_EMPTYING_PUSH: '1' } })
+  const { bash } = arrange($, on, { policy: STRICT_POLICY, proc: world({ ...theirs, [`cat-file -e ${REAL}^{commit}`]: '' }), cwd: ROOT, env: { CLAUDE_ALLOW_EMPTYING_PUSH: '1' } })
   expect(verdict(await bash(`git push origin ${REAL}:feature`))).toBe('allow')
 })
 
 test('the hash check is silenced by its override', async ($, on) => {
-  const { bash } = arrange($, on, { proc: world(theirs), cwd: ROOT })
+  const { bash } = arrange($, on, { policy: STRICT_POLICY, proc: world(theirs), cwd: ROOT })
   expect(verdict(await bash(`CLAUDE_ALLOW_UNCHECKED_HASH=1 git ${leaseOn(INVENTED)}`))).toBe('allow')
 })
 
 test('git -C picks the directory the hash is checked in', async ($, on) => {
-  const { bash, processes } = arrange($, on, { proc: world(theirs), cwd: ROOT })
+  const { bash, processes } = arrange($, on, { policy: STRICT_POLICY, proc: world(theirs), cwd: ROOT })
   await bash(`git -C /other/repo push origin ${INVENTED}:feature`)
   expect(processes.find(argv => argv.includes('cat-file'))?.slice(0, 3)).toEqual(['git', '-C', '/other/repo'])
 })
@@ -112,7 +112,7 @@ const trunkAnswers: Answers = {
 }
 
 test('a force push of the trunk commit to another branch is refused', async ($, on) => {
-  const { bash } = arrange($, on, {
+  const { bash } = arrange($, on, { policy: STRICT_POLICY,
     proc: world({ ...trunkAnswers, 'rev-parse --verify --quiet feature': TRUNK }),
     cwd: ROOT,
   })
@@ -121,7 +121,7 @@ test('a force push of the trunk commit to another branch is refused', async ($, 
 })
 
 test('a plain push of the trunk commit is not an emptying push', async ($, on) => {
-  const { bash } = arrange($, on, {
+  const { bash } = arrange($, on, { policy: STRICT_POLICY,
     proc: world({ ...trunkAnswers, 'rev-parse --verify --quiet feature': TRUNK }),
     cwd: ROOT,
   })
@@ -129,7 +129,7 @@ test('a plain push of the trunk commit is not an emptying push', async ($, on) =
 })
 
 test('a force push that leaves a branch with no commits over its base is refused', async ($, on) => {
-  const { bash } = arrange($, on, {
+  const { bash } = arrange($, on, { policy: STRICT_POLICY,
     proc: world({
       ...trunkAnswers,
       'rev-parse --verify --quiet feature': TIP,
@@ -145,7 +145,7 @@ test('a force push that leaves a branch with no commits over its base is refused
 })
 
 test('a force push that only drops commits off the top passes', async ($, on) => {
-  const { bash } = arrange($, on, {
+  const { bash } = arrange($, on, { policy: STRICT_POLICY,
     proc: world({
       ...trunkAnswers,
       'rev-parse --verify --quiet feature': TIP,
@@ -160,7 +160,7 @@ test('a force push that only drops commits off the top passes', async ($, on) =>
 })
 
 test('the emptying-push check is silenced by its override', async ($, on) => {
-  const { bash } = arrange($, on, {
+  const { bash } = arrange($, on, { policy: STRICT_POLICY,
     proc: world({ ...trunkAnswers, 'rev-parse --verify --quiet feature': TRUNK }),
     cwd: ROOT,
   })
@@ -178,48 +178,48 @@ const leaking: Answers = {
 const HIT = "bare section reference: '§10.1' in 'x'"
 
 test('a push is refused when a new commit message names the private setup', async ($, on) => {
-  const { bash, slopCalls } = arrange($, on, { proc: world(leaking), cwd: ROOT, slop: () => ({ result: HIT }) })
+  const { bash, slopCalls } = arrange($, on, { policy: STRICT_POLICY, proc: world(leaking), cwd: ROOT, slop: () => ({ result: HIT }) })
   const result = await bash('git push origin feature')
   expect(result.deny).toMatch(/^Commit eeeeeeeeee names the private setup in its message \(bare section reference/)
   expect(slopCalls[0]).toMatchObject({ mode: 'outward', text: 'f\n\nThe saga stays put: §10.1 puts sagas elsewhere.' })
 })
 
 test('a push is refused when the slopcheck tool is missing', async ($, on) => {
-  const { bash } = arrange($, on, { proc: world(leaking), cwd: ROOT, slop: () => 'missing' })
+  const { bash } = arrange($, on, { policy: STRICT_POLICY, proc: world(leaking), cwd: ROOT, slop: () => 'missing' })
   const result = await bash('git push origin feature')
-  expect(result.deny).toMatch(/^The check-writing-rules plugin is missing or disabled/)
+  expect(result.deny).toMatch(/^The acme-writing plugin is missing or disabled/)
   expect(result.deny).toMatch(/CLAUDE_ALLOW_LEAKING_PUSH=1/)
 })
 
 test('a push is refused when the slopcheck probe errors', async ($, on) => {
-  const { bash } = arrange($, on, { proc: world(leaking), cwd: ROOT, slop: () => ({ isError: true, result: 'Error: x', text: 'probe failed' }) })
-  expect((await bash('git push origin feature')).deny).toMatch(/^slopcheck failed: probe failed/)
+  const { bash } = arrange($, on, { policy: STRICT_POLICY, proc: world(leaking), cwd: ROOT, slop: () => ({ isError: true, result: 'Error: x', text: 'probe failed' }) })
+  expect((await bash('git push origin feature')).deny).toMatch(/^check failed: probe failed/)
 })
 
 test('a push with a clean commit message passes', async ($, on) => {
-  const { bash } = arrange($, on, { proc: world(leaking), cwd: ROOT })
+  const { bash } = arrange($, on, { policy: STRICT_POLICY, proc: world(leaking), cwd: ROOT })
   expect(verdict(await bash('git push origin feature'))).toBe('allow')
 })
 
 test('the leak check is skipped in the author’s own repo session and by its override', async ($, on) => {
-  const owned = arrange($, on, { proc: world(leaking), cwd: ROOT, env: { CLAUDE_OWN_REPO: '1' }, slop: () => ({ result: HIT }) })
+  const owned = arrange($, on, { policy: STRICT_POLICY, proc: world(leaking), cwd: ROOT, env: { CLAUDE_OWN_REPO: '1' }, slop: () => ({ result: HIT }) })
   expect(verdict(await owned.bash('git push origin feature'))).toBe('allow')
 })
 
 test('the leak check is silenced by its override', async ($, on) => {
-  const { bash } = arrange($, on, { proc: world(leaking), cwd: ROOT, slop: () => ({ result: HIT }) })
+  const { bash } = arrange($, on, { policy: STRICT_POLICY, proc: world(leaking), cwd: ROOT, slop: () => ({ result: HIT }) })
   expect(verdict(await bash('CLAUDE_ALLOW_LEAKING_PUSH=1 git push origin feature'))).toBe('allow')
 })
 
 test('the leak check skips the setup repos themselves', async ($, on) => {
   const files = { '/home/tester/.claude/settings.json': JSON.stringify({ extraKnownMarketplaces: { setup: { source: { source: 'directory', path: '/home/tester/Code/setup/plugins' } } } }) }
-  const { bash } = arrange($, on, { files, proc: world({ ...leaking, 'rev-parse --show-toplevel': '/home/tester/Code/setup' }), cwd: ROOT, slop: () => ({ result: HIT }) })
+  const { bash } = arrange($, on, { policy: STRICT_POLICY, files, proc: world({ ...leaking, 'rev-parse --show-toplevel': '/home/tester/Code/setup' }), cwd: ROOT, slop: () => ({ result: HIT }) })
   expect(verdict(await bash('git push origin feature'))).toBe('allow')
 })
 
 test('the leak check still runs in a repo that is not a registered setup repo', async ($, on) => {
   const files = { '/home/tester/.claude/settings.json': JSON.stringify({ extraKnownMarketplaces: { setup: { source: { source: 'directory', path: '/home/tester/Code/setup/plugins' } } } }) }
-  const { bash } = arrange($, on, { files, proc: world({ ...leaking, 'rev-parse --show-toplevel': '/home/tester/Code/other' }), cwd: ROOT, slop: () => ({ result: HIT }) })
+  const { bash } = arrange($, on, { policy: STRICT_POLICY, files, proc: world({ ...leaking, 'rev-parse --show-toplevel': '/home/tester/Code/other' }), cwd: ROOT, slop: () => ({ result: HIT }) })
   expect(verdict(await bash('git push origin feature'))).not.toBe('allow')
 })
 
@@ -234,20 +234,20 @@ const stranding: Answers = {
 }
 
 test('a push that deletes an export a stacked branch calls carries a notice and still runs', async ($, on) => {
-  const { bash } = arrange($, on, { proc: world(stranding), cwd: ROOT })
+  const { bash } = arrange($, on, { policy: STRICT_POLICY, proc: world(stranding), cwd: ROOT })
   const result = await bash('git push origin feature')
   expect(verdict(result)).toBe('allow')
   expect(result.context?.join('\n')).toMatch(/This push deletes `gone`, and #9 on above, stacked above feature, still calls it in src\/use\.ts/)
 })
 
 test('the stranding notice is silenced by its override', async ($, on) => {
-  const { bash } = arrange($, on, { proc: world(stranding), cwd: ROOT })
+  const { bash } = arrange($, on, { policy: STRICT_POLICY, proc: world(stranding), cwd: ROOT })
   const result = await bash('CLAUDE_ALLOW_STRANDING_PUSH=1 git push origin feature')
   expect(result.context?.join('\n') ?? '').not.toMatch(/This push deletes/)
 })
 
 test('a push with unchecked layers above it carries a notice', async ($, on) => {
-  const { bash } = arrange($, on, {
+  const { bash } = arrange($, on, { policy: STRICT_POLICY,
     proc: world({ ...theirs, 'pr list --base feature': JSON.stringify([{ number: 9, headRefName: 'above' }]), 'rev-parse above': TIP }),
     cwd: ROOT,
     files: { '/home/tester/.claude/state/stack-checks/repo.json': JSON.stringify({ above: OLD }) },
@@ -258,7 +258,7 @@ test('a push with unchecked layers above it carries a notice', async ($, on) => 
 })
 
 test('a push whose layers were checked at their current commit stays silent', async ($, on) => {
-  const { bash } = arrange($, on, {
+  const { bash } = arrange($, on, { policy: STRICT_POLICY,
     proc: world({ ...theirs, 'pr list --base feature': JSON.stringify([{ number: 9, headRefName: 'above' }]), 'rev-parse above': TIP }),
     cwd: ROOT,
     files: { '/home/tester/.claude/state/stack-checks/repo.json': JSON.stringify({ above: TIP }) },
@@ -268,7 +268,7 @@ test('a push whose layers were checked at their current commit stays silent', as
 })
 
 test('a cd before the push moves the directory the checks run in', async ($, on) => {
-  const { bash, processes } = arrange($, on, { proc: world(theirs), cwd: ROOT, dirs: ['/other/repo'] })
+  const { bash, processes } = arrange($, on, { policy: STRICT_POLICY, proc: world(theirs), cwd: ROOT, dirs: ['/other/repo'] })
   await bash(`cd /other/repo && git push origin ${INVENTED}:feature`)
   expect(processes.find(argv => argv.includes('cat-file'))?.slice(0, 3)).toEqual(['git', '-C', '/other/repo'])
 })
@@ -296,7 +296,7 @@ test('exported names are read from declarations and export lists', () => {
 })
 
 test('a parse failure lets the command through', async ($, on) => {
-  const { bash } = arrange($, on, { proc: world(), cwd: ROOT })
+  const { bash } = arrange($, on, { policy: STRICT_POLICY, proc: world(), cwd: ROOT })
   expect(verdict(await bash('git push "origin'))).toBe('allow')
 })
 
@@ -308,4 +308,25 @@ test('a failure inside the guard refuses the command', async () => {
   const broken = { env: { get: () => Promise.reject(new Error('boom')) } }
   const result = await hook(broken, { command: 'git push origin feature' }, async () => ({}))
   expect(result.deny).toMatch(/^git-push-guard failed \(boom\)/)
+})
+
+test('gh pr merge passes in a session no domain owns', async ($, on) => {
+  const { bash } = arrange($, on, { proc: world(theirs), cwd: ROOT })
+  expect(verdict(await bash('gh pr merge 123 --squash'))).toBe('allow')
+})
+
+test('gh pr merge passes in a domain that sets no merge rule', async ($, on) => {
+  const { bash } = arrange($, on, { policy: { branch: { pattern: '^x$' } }, proc: world(theirs), cwd: ROOT })
+  expect(verdict(await bash('gh pr merge 123 --squash'))).toBe('allow')
+})
+
+test('the merge refusal shows the reason the domain declares', async ($, on) => {
+  const { bash } = arrange($, on, { policy: { merge: { deny_gh_merge: true, reason: 'Merging happens in the merge queue.' } }, proc: world(theirs), cwd: ROOT })
+  expect((await bash('gh pr merge 123')).deny).toBe('Merging happens in the merge queue.')
+})
+
+test('the leak check does nothing when no checker tool is declared', async ($, on) => {
+  const { bash, slopCalls } = arrange($, on, { policy: { ...STRICT_POLICY, checker_tool: undefined }, proc: world(leaking), cwd: ROOT, slop: () => ({ result: HIT }) })
+  expect(verdict(await bash('git push origin feature'))).toBe('allow')
+  expect(slopCalls).toEqual([])
 })

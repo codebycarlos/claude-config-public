@@ -1,11 +1,12 @@
 import { expect, test } from 'claude-code/testing'
-import { arrange, verdict } from '../bash-command-common/testing'
+import type { Policy } from '../bash-command-common/policy'
+import { arrange, STRICT_POLICY, verdict } from '../bash-command-common/testing'
 
 const OVERRIDE = 'CLAUDE_ALLOW_REPO_GIT_IDENTITY'
 const STAR = '*'
 
-async function table(on: unknown, $: unknown, cases: string[], want: 'allow' | 'deny') {
-  const { bash } = arrange($, on)
+async function table(on: unknown, $: unknown, cases: string[], want: 'allow' | 'deny', policy?: Policy) {
+  const { bash } = arrange($, on, { policy })
   const failures: string[] = []
   for (const command of cases) {
     const result = await bash(command)
@@ -58,11 +59,31 @@ const BRANCH_DENY = [
 ]
 
 test('branch names that follow the rule pass', async ($, on) => {
-  expect(await table(on, $, BRANCH_ALLOW, 'allow')).toEqual([])
+  expect(await table(on, $, BRANCH_ALLOW, 'allow', STRICT_POLICY)).toEqual([])
 })
 
 test('branch names that break the rule are denied', async ($, on) => {
-  expect(await table(on, $, BRANCH_DENY, 'deny')).toEqual([])
+  expect(await table(on, $, BRANCH_DENY, 'deny', STRICT_POLICY)).toEqual([])
+})
+
+test('a branch name passes in a session no domain owns', async ($, on) => {
+  const { bash } = arrange($, on)
+  for (const command of ['git checkout -b feature/login', 'git switch -c claude/scratch', 'git checkout -b abc-101']) {
+    expect([command, verdict(await bash(command))]).toEqual([command, 'allow'])
+  }
+})
+
+test('a branch name is judged by the pattern the domain declares', async ($, on) => {
+  const { bash } = arrange($, on, { policy: { branch: { pattern: '^[a-z]+/[a-z0-9-]+$', release_pattern: '^release/', deny_prefixes: ['wip/'] } } })
+  expect(verdict(await bash('git checkout -b feature/login'))).toBe('allow')
+  expect(verdict(await bash('git checkout -b release/anything-at-all'))).toBe('allow')
+  expect(verdict(await bash('git checkout -b wip/login'))).toBe('deny')
+  expect(verdict(await bash('git checkout -b login'))).toBe('deny')
+})
+
+test('git branch -f with no start point is denied whatever the domain', async ($, on) => {
+  const { bash } = arrange($, on)
+  expect(verdict(await bash('git branch -f some-branch'))).toBe('deny')
 })
 
 

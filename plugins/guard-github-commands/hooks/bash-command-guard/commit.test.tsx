@@ -1,5 +1,5 @@
 import { expect, test } from 'claude-code/testing'
-import { arrange, HOME, verdict } from '../bash-command-common/testing'
+import { arrange, HOME, STRICT_POLICY, verdict } from '../bash-command-common/testing'
 
 const EMAIL = 'owner@example.com'
 const NAME = 'Owner Example'
@@ -32,19 +32,9 @@ const ALLOW = [
 ]
 
 const DENY = [
-  'git commit -m "fix(app): stop the crash. Refs ABC-106"',
-  'git commit -m "Fixes ABC-101"',
-  'git commit --amend -m "fix: tidy up\n\nRefs ABC-107"',
   'git commit -m "fix: something" -m "Co-Authored-By: Claude <noreply@anthropic.com>"',
-  'git commit -m "fix: something\n\nClaude-Session: abc123"',
   'git commit -m "chore: tidy\n\nGenerated with Claude Code"',
   'git commit -m "chore: tidy\n\nhttps://claude.ai/code"',
-  'git commit -m "fix(app): selection breaks \u2014 the offsets never line up"',
-  'git commit -m "fix(app): selection breaks \u2013 offsets"',
-  'git commit -m "perf: speed up load\n\nMeasured (21 Aug 2026): 1.2s to 70ms."',
-  'git commit -m "fix: guard the path\n\nVerified against Word and Outlook."',
-  'git commit -m "fix: guard the path\n\nAll cases pass."',
-  'git commit -m "fix: guard the path\n\nTested manually on the VM."',
   'git -c user.email=someone.else@example.com commit -m "fix: tidy"',
   'GIT_COMMITTER_EMAIL=someone.else@example.com git commit -m "fix: tidy"',
   'git -c committer.email=someone.else@example.com commit -m "fix: tidy"',
@@ -52,6 +42,19 @@ const DENY = [
   'git commit --author="Claude <pat@example.com>" -m "fix: tidy"',
   'git commit --author="dependabot[bot] <bot@example.com>" -m "fix: tidy"',
   'GIT_AUTHOR_EMAIL=noreply@openai.com git commit -m "fix: tidy"',
+]
+
+const DENY_BY_POLICY = [
+  'git commit -m "fix(app): stop the crash. Refs ABC-106"',
+  'git commit -m "Fixes ABC-101"',
+  'git commit --amend -m "fix: tidy up\n\nRefs ABC-107"',
+  'git commit -m "fix: something\n\nClaude-Session: abc123"',
+  'git commit -m "fix(app): selection breaks \u2014 the offsets never line up"',
+  'git commit -m "fix(app): selection breaks \u2013 offsets"',
+  'git commit -m "perf: speed up load\n\nMeasured (21 Aug 2026): 1.2s to 70ms."',
+  'git commit -m "fix: guard the path\n\nVerified against Word and Outlook."',
+  'git commit -m "fix: guard the path\n\nAll cases pass."',
+  'git commit -m "fix: guard the path\n\nTested manually on the VM."',
   "git commit -F - <<'EOF'\nfix(app): stop the crash\n\nRefs ABC-106 and it works.\nEOF",
   'git commit -m "feat(app): track the fallback\n\nThis commit adds an analytics event when the helper falls back."',
   'git commit -m "refactor(spa): tidy the login page\n\nThis change introduces a new hook and removes the old one."',
@@ -61,7 +64,7 @@ const DENY = [
 ]
 
 test('commit commands the author may run pass', async ($, on) => {
-  const { bash } = arrange($, on)
+  const { bash } = arrange($, on, { policy: STRICT_POLICY })
   const failures: string[] = []
   for (const command of ALLOW) {
     const result = await bash(command)
@@ -84,7 +87,40 @@ test('commit commands that break the rules are denied', async ($, on) => {
   expect(failures).toEqual([])
 })
 
+test('the domain style and ticket rules deny under a domain that declares them', async ($, on) => {
+  const { bash } = arrange($, on, { policy: STRICT_POLICY })
+  const failures: string[] = []
+  for (const command of DENY_BY_POLICY) {
+    if (verdict(await bash(command)) !== 'deny') {
+      failures.push(command)
+    }
+  }
+  expect(failures).toEqual([])
+})
 
+test('the same commands pass in a session no domain owns', async ($, on) => {
+  const { bash } = arrange($, on)
+  const failures: string[] = []
+  for (const command of DENY_BY_POLICY) {
+    const result = await bash(command)
+    if (verdict(result) !== 'allow') {
+      failures.push(`${command} -> ${result.deny}`)
+    }
+  }
+  expect(failures).toEqual([])
+})
+
+test('a domain that allows ticket keys keeps its other rules', async ($, on) => {
+  const { bash } = arrange($, on, { policy: { commit: { ticket_keys: 'allow', style_patterns: STRICT_POLICY.commit?.style_patterns } } })
+  expect(verdict(await bash('git commit -m "fix(app): stop the crash. Refs ABC-106"'))).toBe('allow')
+  expect(verdict(await bash('git commit -m "fix(app): selection breaks \u2014 offsets"'))).toBe('deny')
+})
+
+test('a malformed pattern in the declaration adds no rule', async ($, on) => {
+  const { bash } = arrange($, on, { policy: { commit: { deny_trailers: ['(['], style_patterns: [{ pattern: '(([', label: 'x', message: 'x' }] }, branch: { pattern: '([' } } })
+  expect(verdict(await bash('git commit -m "fix: tidy"'))).toBe('allow')
+  expect(verdict(await bash('git checkout -b whatever'))).toBe('allow')
+})
 
 test('a commit hook failure never blocks a non-git command', async ($, on) => {
   const { bash, ran } = arrange($, on)

@@ -1,13 +1,14 @@
 import { expect, test } from 'claude-code/testing'
-import { arrange, verdict } from '../bash-command-common/testing'
+import type { Policy } from '../bash-command-common/policy'
+import { arrange, STRICT_POLICY, verdict } from '../bash-command-common/testing'
 import { githubCalls, isWrite } from './register'
 
 const ENABLED = { '/work/.claude/settings.local.json': JSON.stringify({ enabledPlugins: { 'manage-team-pull-requests@some-marketplace': true } }) }
 const CWD = '/work/repo/sub'
-const LOADED = [{ role: 'assistant', text: '', toolUses: [{ tool_use_id: 't', tool: 'Skill', input: { skill: 'manage-team-pull-requests:manage-pull-requests' } }] }]
+const LOADED = [{ role: 'assistant', text: '', toolUses: [{ tool_use_id: 't', tool: 'Skill', input: { skill: 'manage-team-pull-requests:ship-changes' } }] }]
 
-function session($: unknown, on: any, id: string, messages: unknown[] | (() => never) = [], files: Record<string, string> = ENABLED) {
-  const world = arrange($, on, { files, cwd: CWD })
+function session($: unknown, on: any, id: string, messages: unknown[] | (() => never) = [], files: Record<string, string> = ENABLED, policy: Policy | undefined = STRICT_POLICY) {
+  const world = arrange($, on, { files, cwd: CWD, policy })
   on('session.id', () => ({ value: id }))
   on('session.messages', () => (typeof messages === 'function' ? messages() : { value: messages }))
   return world
@@ -17,7 +18,7 @@ test('the first read of a session carries the nudge and runs', async ($, on) => 
   const { bash } = session($, on, 'nudge-1')
   const first = await bash('gh pr view 1')
   expect(verdict(first)).toBe('allow')
-  expect(first.context?.join('\n')).toMatch(/manage-pull-requests skill is not loaded/)
+  expect(first.context?.join('\n')).toMatch(/ship-changes skill is not loaded/)
   const second = await bash('gh pr view 2')
   expect(second.context ?? []).toEqual([])
 })
@@ -26,7 +27,7 @@ test('a write without the skill is refused', async ($, on) => {
   const { bash } = session($, on, 'write-1')
   for (const write of ['git push origin x', 'gh pr edit 3 --body-file b.md', 'gh api -X POST repos/o/r/issues/1/comments -f body=x']) {
     const result = await bash(write)
-    expect([write, result.deny]).toEqual([write, 'This command writes to GitHub, and the manage-pull-requests skill is not loaded. Invoke it with the Skill tool, then run this command again.'])
+    expect([write, result.deny]).toEqual([write, 'This command writes to GitHub, and the ship-changes skill is not loaded. Invoke it with the Skill tool, then run this command again.'])
   }
 })
 
@@ -68,4 +69,25 @@ test('only a stage that is gh or git push counts', () => {
   expect(githubCalls('echo gh pr merge')).toEqual([])
   expect(githubCalls('FOO=1 gh pr view 1 | cat && git push origin x')).toEqual(['read', 'write'])
   expect(githubCalls('git log')).toEqual([])
+})
+
+test('with no skill declared the guard does nothing', async ($, on) => {
+  const { bash } = session($, on, 'open-1', [], ENABLED, {})
+  const result = await bash('git push origin x')
+  expect(verdict(result)).toBe('allow')
+  expect(result.context ?? []).toEqual([])
+})
+
+test('a domain that declares a skill gets that skill named in the refusal', async ($, on) => {
+  const policy = { workflow: { required_skill: { plugin: 'manage-team-pull-requests@some-marketplace', skill: 'ship-changes' } } }
+  const { bash } = session($, on, 'named-1', [], ENABLED, policy)
+  expect((await bash('git push origin x')).deny).toMatch(/the ship-changes skill is not loaded/)
+})
+
+test('the settings walk stops before the home folder', async ($, on) => {
+  const home = { '/home/tester/.claude/settings.json': JSON.stringify({ enabledPlugins: { 'manage-team-pull-requests@some-marketplace': true } }) }
+  const { bash } = arrange($, on, { files: home, cwd: '/home/tester/Code/repo', policy: STRICT_POLICY })
+  on('session.id', () => ({ value: 'home-1' }))
+  on('session.messages', () => ({ value: [] }))
+  expect(verdict(await bash('git push origin x'))).toBe('allow')
 })
