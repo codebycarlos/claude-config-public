@@ -405,3 +405,21 @@ test('a command that is not forbidden carries no forbidden-command warning', asy
   const out = await run($, 'Bash', { command: 'git status' })
   expect(warnings(out).some((w: string) => w.includes('No pull requests here.'))).toBe(false)
 })
+
+// The model can send a payload the guard cannot read. The call runs, with no warning and no refusal.
+test('a payload the guard cannot read passes without a warning or a refusal', async ($, on) => {
+  machine(on)
+  const odd: Array<[string, Record<string, unknown>]> = [
+    ['Write', { file_path: 42, content: 'x' }],
+    ['Write', { file_path: ['a', 'b'], content: 'x' }],
+    ['Write', {}],
+    ['Bash', { command: ['touch', 'x'] }],
+    ['Bash', { command: 7 }],
+    ['Bash', {}],
+  ]
+  for (const [tool, input] of odd) {
+    const out = await run($, tool, input)
+    expect(out.deny).toBeUndefined()
+    expect(warned(out)).toBe(false)
+  }
+})

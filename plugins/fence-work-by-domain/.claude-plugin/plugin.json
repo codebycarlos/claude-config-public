@@ -1,6 +1,6 @@
 {
   "name": "fence-work-by-domain",
-  "version": "0.9.0",
+  "version": "0.9.1",
   "description": "Keeps each session's writes inside the domain it started in, from the domains that installed plugins declare, and keeps every domain's words out of the repos it does not own",
   "author": {
     "name": "claude-config-public"

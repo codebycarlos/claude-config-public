@@ -1225,8 +1225,12 @@ async function neutralPath(d: Domain, io: Io, path: string | undefined): Promise
   return under(io, await expand(io, path), d.neutralFolders)
 }
 
+/** A payload field as text, or an empty string when the model sent something else: such a call has no path or command to check. */
+const asText = (value: unknown): string => (typeof value === 'string' ? value : '')
+
 async function fileCrosses(d: Domain, io: Io, input: Record<string, unknown>): Promise<boolean> {
-  const path = (input.file_path as string | undefined) || (input.notebook_path as string | undefined)
+  const path = asText(input.file_path) || asText(input.notebook_path) || undefined
+  if (path === undefined) return false
   const kept: Record<string, unknown> = {}
   for (const [k, v] of Object.entries(input)) if (FILE_TEXT_KEYS.includes(k)) kept[k] = v
   const text = pyDumps(kept)
@@ -1275,13 +1279,13 @@ async function unownedWrites(d: Domain, io: Io, payload: Payload): Promise<boole
   if (under(io, start, d.neutralStarts)) return false
   const insideStart = (path: string) => under(io, path, [start])
   if (FILE_TOOLS.has(tool)) {
-    const path = (input.file_path as string | undefined) || (input.notebook_path as string | undefined)
+    const path = asText(input.file_path) || asText(input.notebook_path) || undefined
     if (path && insideStart(await expand(io, path))) return false
     return !(await isScratch(d, io, path))
   }
   if (tool.startsWith('mcp__')) return mcpWrite(tool.split('__')[2] ?? '')
   if (tool !== 'Bash') return false
-  const writes = await bashWrites(io, (input.command as string | undefined) || '', payload.cwd || payload.start)
+  const writes = await bashWrites(io, asText(input.command), payload.cwd || payload.start)
   for (const w of writes) {
     if (await scratchWrite(d, io, w)) continue
     if (w[0] === 'path' && insideStart(await expand(io, w[1]))) continue
@@ -1297,7 +1301,7 @@ export async function verdict(d: Domain, io: Io, payload: Payload): Promise<bool
   if (FILE_TOOLS.has(tool)) return fileCrosses(d, io, input)
   if (tool.startsWith('mcp__')) return mcpCrosses(d, tool)
   if (tool !== 'Bash') return false
-  const writes = await bashWrites(io, (input.command as string | undefined) || '', payload.cwd || payload.start)
+  const writes = await bashWrites(io, asText(input.command), payload.cwd || payload.start)
   for (const w of writes) if (await writeCrosses(d, io, w)) return true
   return false
 }

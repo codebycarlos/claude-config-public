@@ -28,6 +28,8 @@ The warning rides on the result of the call as context, so it reaches the main s
 
 A call another plugin issues through `$.tool.call` shows its issuer no context, so a crossing one of those is refused with a plain reason. That holds in every case that carries a warning for a session's own calls: a write outside the domain, a session started in no domain, and declarations the guard cannot read. A plugin call that only reads, or writes inside the domain or scratch, runs.
 
+A call whose path or command is not text (a number, a list, a missing field) has nothing to check, so it carries no warning and is not refused.
+
 Set `CLAUDE_DOMAIN_OVERRIDE=1` in a session's environment to turn the warnings off for it.
 
 ## When the guard cannot tell
