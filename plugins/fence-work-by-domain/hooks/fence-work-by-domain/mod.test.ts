@@ -423,3 +423,28 @@ test('a payload the guard cannot read passes without a warning or a refusal', as
     expect(warned(out)).toBe(false)
   }
 })
+
+test('a payload with no readable path passes in a session started in no domain, and a string path beside a wrong-typed field is still checked', async ($, on) => {
+  machine(on, { CLAUDE_PROJECT_DIR: `${ROOT}/other` }, false, STRICT)
+  for (const input of [{ file_path: 42, content: 'x' }, {}, { file_path: ['a'], content: 'x' }]) {
+    const out = await run($, 'Write', input)
+    expect(out.deny).toBeUndefined()
+    expect(warned(out)).toBe(false)
+  }
+  expect(warned(await run($, 'Write', { file_path: `${ROOT}/elsewhere/a.txt`, content: 42 }))).toBe(true)
+  expect(warned(await run($, 'Bash', { command: 7 }))).toBe(false)
+})
+
+test('in a domain session a string path beside a wrong-typed field is still checked', async ($, on) => {
+  machine(on)
+  expect(warned(await run($, 'Write', { file_path: OUT, content: 42 }))).toBe(true)
+  expect(warned(await run($, 'Write', { file_path: 42, content: 'x' }))).toBe(false)
+})
+
+// The guard asks the engine for the real path, and `ioFor` folds a `..` first: take that away and a write can leave the domain unseen.
+test('a dot-dot path that leaves the domain warns, and one that stays inside does not', async ($, on) => {
+  machine(on)
+  expect(warned(await run($, 'Write', { file_path: `${ROOT}/acme/../other/a.txt`, content: 'x' }))).toBe(true)
+  expect(warned(await run($, 'Write', { file_path: `${ROOT}/acme/sub/../a.txt`, content: 'x' }))).toBe(false)
+  expect(warned(await run($, 'Bash', { command: `touch ${ROOT}/acme/../other/a.txt` }))).toBe(true)
+})

@@ -1280,7 +1280,8 @@ async function unownedWrites(d: Domain, io: Io, payload: Payload): Promise<boole
   const insideStart = (path: string) => under(io, path, [start])
   if (FILE_TOOLS.has(tool)) {
     const path = asText(input.file_path) || asText(input.notebook_path) || undefined
-    if (path && insideStart(await expand(io, path))) return false
+    if (path === undefined) return false
+    if (insideStart(await expand(io, path))) return false
     return !(await isScratch(d, io, path))
   }
   if (tool.startsWith('mcp__')) return mcpWrite(tool.split('__')[2] ?? '')

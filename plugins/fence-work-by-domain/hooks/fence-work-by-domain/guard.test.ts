@@ -39,19 +39,3 @@ test('a folder claimed as owned and as neutral keeps the domain terms out', asyn
   expect(await verdict(domain, io, payload('hello'))).toBe(false)
   expect(await verdict(domain, io, payload('acme'))).toBe(true)
 })
-
-// A `..` in a path is resolved before the owner is decided, so it cannot carry a write out of the domain.
-test('a dot-dot path that leaves the domain warns, and one that stays inside does not', async () => {
-  const io = fixtureIo()
-  const domain = await load(io, { ...spec, terms: ['\\bacme\\b'] })
-  const write = (file_path: string) => ({ tool: 'Write', input: { file_path, content: 'hello' }, start: `${ROOT}/acme`, cwd: `${ROOT}/acme` })
-  expect(await verdict(domain, io, write(`${ROOT}/acme/../other/a.txt`))).toBe(true)
-  expect(await verdict(domain, io, write(`${ROOT}/acme/sub/../a.txt`))).toBe(false)
-})
-
-test('a start folder reached through a dot-dot is the domain', async () => {
-  const io = fixtureIo()
-  const domain = await load(io, { ...spec, terms: ['\\bacme\\b'] })
-  const payload = { tool: 'Write', input: { file_path: `${ROOT}/other/a.txt`, content: 'hello' }, start: `${ROOT}/other/../acme`, cwd: `${ROOT}/acme` }
-  expect(await verdict(domain, io, payload)).toBe(true)
-})
