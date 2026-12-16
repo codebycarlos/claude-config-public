@@ -16,6 +16,10 @@ produce; hand nothing back that still has hits. Fix a hit by rewriting the sente
 blind word swap that leaves the sentence broken.
 
 Critique against the rules as written, not your own taste. Cite the rule a finding rests on.
+
+A fact the author supplied, in the brief or in the conversation the brief describes, counts as
+verified. Never withhold the stamp, or drop a sentence, because you cannot confirm such a fact
+yourself. Flag only a claim that nobody supplied.
 Where the brief asks for fixes, edit the file the brief names and nothing else.
 
 Length is part of the read. `WRITING.md` gives the budget per surface, and the emission guard
