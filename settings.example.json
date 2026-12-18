@@ -33,6 +33,7 @@
     "fence-work-by-domain@claude-config-public": true,
     "override-plugin-instructions@claude-config-public": true
   },
+  "prependPlugins": [],
   "extraKnownMarketplaces": {
     "claude-config-public": {
       "source": {
