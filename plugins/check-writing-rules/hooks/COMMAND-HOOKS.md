@@ -1,6 +1,14 @@
-# Command hooks in writing
+# Command hooks in check-writing-rules
 
-Every hook in this plugin is a TypeScript mod. `hooks/hooks.json` holds no `"type": "command"` entry.
+Every hook in this plugin is a TypeScript mod except the one below. It is a `"type": "command"` entry
+in `hooks/hooks.json`.
 
-The writing guide reaches the session as a `prompt.compose` section (`hooks/writing-context/`), which
-stays in the prompt after `/clear`, compaction and resume.
+## SessionStart: `writing-guide.py`
+
+- **Runs:** `python3 -S hooks/writing-guide.py`, with no matcher, so it fires on startup, resume, clear and
+  compact. It prints `WRITING.md` with the plugin root filled in as `additionalContext`.
+- **Why a mod cannot do it:** a `prompt.compose` section is the natural fit, but the org plan's built-in
+  security plugin sits outermost and bypasses every user-tier plugin's `prompt.compose` mod, so the
+  section never reached the model.
+- **What would move it:** the built-in plugin no longer bypassing user-tier `prompt.compose` mods. Then
+  restore the mod, which put `WRITING.md` in the system prompt, and drop this hook.

@@ -47,5 +47,5 @@ a follow-up asking Claude to add the title. Keys inside code, links and fences a
 
 ## Writing guide
 
-`WRITING.md` is added to the system prompt as a section, so it stays after `/clear`, compaction
-and resume.
+A `SessionStart` command hook (`hooks/writing-guide.py`) adds `WRITING.md` to the context on startup,
+resume, `/clear` and compaction. See `hooks/COMMAND-HOOKS.md` for why it is not a mod.
