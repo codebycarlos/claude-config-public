@@ -1100,6 +1100,10 @@ def cut_jargon(text):
 
 
 YIELD_PATTERN = re.compile(r"\b(?:yield|yields|yielded|yielding)\b", re.IGNORECASE)
+# The one exemption is a Betterer test title the caption.ed team owns ("Using yielded
+# values without types"), where "yielded" is the generator keyword in saga code. It is
+# exempt as that exact phrase and nothing else, so every other use of the word stays banned.
+YIELD_EXEMPT = re.compile(r"yielded\s+values\s+without\s+types\b", re.IGNORECASE)
 YIELD_LABEL = 'the word "yield" in any form'
 YIELD_FIX = ('say what comes out: "returns", "gives", "produces", "comes out as", '
              '"ends up", "leaves you with"')
@@ -1123,6 +1127,8 @@ def yield_jargon(text):
         for m in YIELD_PATTERN.finditer(line):
             start, end = m.span()
             if any(p0 <= start and end <= p1 for p0, p1 in protected):
+                continue
+            if YIELD_EXEMPT.match(line, start):
                 continue
             yield lineno, line.strip(), YIELD_LABEL, YIELD_FIX, m.group(0)
 
@@ -2249,6 +2255,13 @@ def self_test(record=False, allow_rise=False):
     stall_bad = [c for c, want in stall_cases if len(list(stall_jargon(c))) != want]
     if stall_bad:
         print(f"self-test FAILED: stall rule wrong on {stall_bad}")
+        return 1
+    yield_cases = [("Using yielded values without types", 0),
+                   ("the yielded results", 1), ("yield a result", 1),
+                   ("yielded values without a type", 1), ("it yields values without types", 1)]
+    yield_bad = [c for c, want in yield_cases if len(list(yield_jargon(c))) != want]
+    if yield_bad:
+        print(f"self-test FAILED: yield rule wrong on {yield_bad}")
         return 1
     unkept = unkept_label_promises(CONFIRMED + OUTWARD_ONLY + WATCHLIST)
     if unkept:
