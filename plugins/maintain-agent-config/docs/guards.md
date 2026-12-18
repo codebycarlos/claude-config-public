@@ -27,8 +27,8 @@ and settings files, in both file tools and shell commands.
 
 ## Spending guide
 
-`SPENDING.md` is added to the system prompt as a section, so it stays after `/clear`, compaction and
-resume. It says what to check, and what to ask you, before running anything that bills per call: how
+A `SessionStart` command hook (`hooks/spending-guide.py`) adds `SPENDING.md` to the context on startup,
+resume, `/clear` and compaction. See `hooks/COMMAND-HOOKS.md` for why it is not a mod. It says what to check, and what to ask you, before running anything that bills per call: how
 to count calls, why an unbounded loop needs you most, and how to state the amount.
 
 ## Reading the guides

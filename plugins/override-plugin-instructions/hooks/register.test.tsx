@@ -41,31 +41,7 @@ function wire($: any, on: any, fs: Record<string, string>, spawned: string[] = [
     spawned.push(e.prompt)
     return { model: 'm', agentId: 'a1' }
   })
-  on('skill.prompt', (_: any, e: any) => ({ text: e.text }))
 }
-
-const skillCall = ($: any, skill: string, pluginName?: string) =>
-  $.skill.prompt({ skill, text: 'BASE', frontmatter: {}, source: 'plugin', ...(pluginName ? { pluginName } : {}) })
-
-test('a skill gets the enabled plugin overrides, then the project file', async ($, on) => {
-  wire($, on, files())
-  const out = await skillCall($, 'pr:ship')
-  expect(out.text.startsWith('BASE\n\n')).toBe(true)
-  expect(out.text).toContain('TEAM-SHIP')
-  expect(out.text.indexOf('TEAM-SHIP')).toBeLessThan(out.text.indexOf('PROJECT-SHIP'))
-  expect(out.text).not.toContain('OFF-SHIP')
-})
-
-test('a bare skill name uses the plugin that owns the skill', async ($, on) => {
-  wire($, on, files())
-  const out = await skillCall($, 'ship', 'pr')
-  expect(out.text).toContain('TEAM-SHIP')
-})
-
-test('a skill with no override runs unchanged', async ($, on) => {
-  wire($, on, files())
-  expect((await skillCall($, 'pr:other')).text).toBe('BASE')
-})
 
 test('an agent spawn gets the override ahead of its task', async ($, on) => {
   const spawned: string[] = []
@@ -87,28 +63,6 @@ test('an override that cannot be read refuses the spawn', async ($, on) => {
   expect(out.deny).toContain('pr:rev')
 })
 
-test('an override that cannot be read lets the skill run without it', async ($, on) => {
-  wire($, on, files(), [], ['overrides/pr/skills/ship/SKILL.md'])
-  expect((await skillCall($, 'pr:ship')).text).toBe('BASE')
-})
-
-test('an unreadable plugin list leaves only the project file', async ($, on) => {
-  const fs = files()
-  delete fs[`${CONFIG}/plugins/installed_plugins.json`]
-  wire($, on, fs)
-  const out = await skillCall($, 'pr:ship')
-  expect(out.text).toContain('PROJECT-SHIP')
-  expect(out.text).not.toContain('TEAM-SHIP')
-})
-
-test('overrides held only by a disabled plugin come with a warning and no override text', async ($, on) => {
-  wire($, on, files({ '/cache/off/overrides/pr/skills/lonely/SKILL.md': 'OFF-LONELY' }))
-  const out = await skillCall($, 'pr:lonely')
-  expect(out.text).toContain('off@m holds overrides for the pr:lonely skill')
-  expect(out.text).toContain('installed and disabled')
-  expect(out.text).not.toContain('OFF-LONELY')
-})
-
 test('an agent whose overrides sit in a disabled plugin is spawned with the warning ahead of its task', async ($, on) => {
   const spawned: string[] = []
   wire($, on, files({ '/cache/off/overrides/pr/agents/lonely.md': 'OFF-LONELY' }), spawned)
@@ -124,23 +78,7 @@ function owns(on: any, answers: Record<string, { declared: boolean; owned: boole
   })
 }
 
-test('an override applies in a folder the declaring domain owns', async ($, on) => {
-  const asked: string[] = []
-  wire($, on, files())
-  owns(on, { 'team-overrides@m': { declared: true, owned: true } }, asked)
-  expect((await skillCall($, 'pr:ship')).text).toContain('TEAM-SHIP')
-  expect(asked).toContain('mcp__fence-work-by-domain__owns:team-overrides@m')
-})
-
-test('an override is skipped in a folder another domain owns, and the project file still arrives', async ($, on) => {
-  wire($, on, files())
-  owns(on, { 'team-overrides@m': { declared: true, owned: false } })
-  const out = await skillCall($, 'pr:ship')
-  expect(out.text).not.toContain('TEAM-SHIP')
-  expect(out.text).toContain('PROJECT-SHIP')
-})
-
-test('an agent override is skipped the same way', async ($, on) => {
+test('an agent override is skipped in a folder another domain owns', async ($, on) => {
   const spawned: string[] = []
   wire($, on, files(), spawned)
   owns(on, { 'team-overrides@m': { declared: true, owned: false } })
@@ -148,16 +86,20 @@ test('an agent override is skipped the same way', async ($, on) => {
   expect(spawned).toEqual(['TASK'])
 })
 
-test('an override applies when no domain declares the plugin', async ($, on) => {
-  wire($, on, files())
-  owns(on, {})
-  expect((await skillCall($, 'pr:ship')).text).toContain('TEAM-SHIP')
+test('an agent override applies in a folder the declaring domain owns', async ($, on) => {
+  const spawned: string[] = []
+  const asked: string[] = []
+  wire($, on, files(), spawned)
+  owns(on, { 'team-overrides@m': { declared: true, owned: true } }, asked)
+  await $.agent.spawn({ prompt: 'TASK', subagentType: 'pr:rev' } as never)
+  expect(spawned[0]).toContain('TEAM-REV')
+  expect(asked).toContain('mcp__fence-work-by-domain__owns:team-overrides@m')
 })
 
-test('an override applies when the fence plugin is not there to answer', async ($, on) => {
-  wire($, on, files())
-  on('tool.call', () => {
-    throw new Error('no such tool')
-  })
-  expect((await skillCall($, 'pr:ship')).text).toContain('TEAM-SHIP')
+test('an agent override applies when no domain declares the plugin', async ($, on) => {
+  const spawned: string[] = []
+  wire($, on, files(), spawned)
+  owns(on, {})
+  await $.agent.spawn({ prompt: 'TASK', subagentType: 'pr:rev' } as never)
+  expect(spawned[0]).toContain('TEAM-REV')
 })

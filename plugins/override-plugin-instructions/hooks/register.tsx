@@ -83,20 +83,6 @@ async function disabledNote($: any, io: Io, kind: 'skills' | 'agents', raw: stri
 }
 
 export const register: Register = on => {
-  on('skill.prompt', async ($, e, next) => {
-    const out = await next(e)
-    const io = ioOf($)
-    const sources = await sourcesOf($, io)
-    const found = await lookup(io, sources, 'skills', e.skill, e.pluginName ?? null)
-    const text = found ? await build(io, sources, 'skills', found.plugin, found.name) : null
-    const note = await disabledNote($, io, 'skills', e.skill, e.pluginName ?? null, text !== null)
-    const added = [text, note].filter(Boolean).join('\n\n')
-    return added ? { ...out, text: `${out.text}\n\n${added}` } : out
-  }).catch(($, e, next) => {
-    $.ui.toast(`override-plugin-instructions: could not read the overrides for the ${e.skill} skill, so it ran without them.`)
-    return next(e)
-  })
-
   on('agent.spawn', async ($, e, next) => {
     const io = ioOf($)
     const sources = await sourcesOf($, io)
