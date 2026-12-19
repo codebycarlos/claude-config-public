@@ -52,3 +52,20 @@ test('a Slack draft past 2.5x is sent back', async ($, on) => {
   expect(sent).toContain('Send it again, shorter')
 })
 
+
+test('a finished-agent notification is not taken for the author asking for review comments', async ($, on) => {
+  const session = mock.session(on)
+  const seen: string[] = []
+  bottom(on, [words(400)], seen)
+  on('process.run', (_: any, e: any) => ({ value: { exitCode: 0, stdout: e.argv[0] === 'pwd' ? '/work\n' : '', stderr: '' } }))
+  on('fs.write', () => ({ value: undefined }))
+  on('session.messages', () => ({
+    value: [
+      { role: 'user', text: 'review this pull request', toolUses: [] },
+      { role: 'user', text: '<task-notification><summary>Agent "Writer drafts review comments" finished</summary></task-notification>', toolUses: [] },
+    ],
+  }))
+  const { shown } = await run($)
+  expect(shown).toEqual([words(400)])
+  expect(session.appended().length).toBe(0)
+})
