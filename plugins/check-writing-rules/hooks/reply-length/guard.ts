@@ -16,7 +16,7 @@ const SURFACE_HINTS: [string, RegExp][] = [
 ]
 
 // A user-role message carrying one of these is the harness or a guard talking, not the author.
-export const META_MARKERS = ['<system-reminder', '<command-name', '<local-command', 'hook success', '[Request interrupted']
+export const META_MARKERS = ['<system-reminder', '<command-name', '<local-command', '<task-notification', 'hook success', '[Request interrupted']
 export const GUARD_PREFIX = 'The author has not seen your last reply'
 
 export function surfaceFor(prompt: string | undefined): string {
