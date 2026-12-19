@@ -65,6 +65,8 @@ rule and the fix.
 
 ## Changing the rules
 
+One confirmed rule bans every way of saying a check was only a read: the reading verbs (read, reviewing, inspecting, scanning, tracing) after from, by, on, after, based on, only or just, in front of a code object, plus `static analysis` and `by inspection`. The fix is to run it, or to name the file and line and say what it shows. The cases are in `tests/test-slopcheck-read-claims.py`.
+
 The phrase rules and their replacements live in `hooks/lib/slopcheck.py`. `--test` runs every
 rule against the author's samples before a rule ships, and a rule that fires on real writing does
 not ship. `SLOPCHECK-SOURCES.md` lists where each rule comes from and under which licence.
