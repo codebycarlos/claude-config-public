@@ -704,6 +704,25 @@ CONFIRMED = [
      r"(read|reading|review|inspection|look|skim|scan|glance) (of|at|through)\b",
      "a noun standing in for the thing you actually did",
      'say what you did: "I read the code", "I ran it"'),
+    # A reviewer model saying it only read the code: the claim of a check without the check.
+    # Bans the reading verb family in front of a code object, in every preposition, plus the
+    # fixed phrases for it. Found in 30 days of transcripts: "from reading the code" (92),
+    # "by reading the code" (32), "only read the code" (23), "from reading the diff" (10),
+    # "on reading the code", "after reading it against", "from reading it".
+    (r"\b(?:from|by|on|after|based on|only|just|via|through)\s+(?:just\s+|only\s+)?(?:a\s+)?"
+     r"(?:reading|reviewing|inspecting|inspection of|scanning|eyeballing|tracing|looking at|"
+     r"walking through|read)\s+(?:through\s+)?(?:(?:the|that|this|my|your|our)\s+)?"
+     r"(?:(?:\w+\s+)?(?:code|diffs?|patch|source|implementation|logic|changes?|handler|branch|"
+     r"PR|pull request)\b|it\b(?!\s+(?:back|again)\b))|"
+     r"\bstatic\s+(?:reading|read|analysis)\b|\bcode reading\b|"
+     r"\b(?:by|on|from) (?:inspection|the code alone|reading alone|reading only)\b|"
+     r"\bwithout (?:running|executing|testing) (?:it|this|that|the (?:code|tests?|app|suite))\b|"
+     r"(?:^|[.!?]\s+)Reading (?:through )?(?:the|that|this) (?:code|diff|patch|source|"
+     r"implementation|changes?)\b",
+     'saying you only read the code ("from reading the code", "by reading the diff", '
+     '"based on reading", "static analysis", "by inspection")',
+     "run it and report what you observed, or name the file and line you read and say what "
+     "it shows; if nothing was run, say what blocks running it"),
     # An escalation of the rule above: a session catching itself about to hedge on
     # verification is a signal to go run the thing, not a licence to phrase the
     # admission more directly. "I have not tested it" is not an acceptable landing
@@ -714,7 +733,6 @@ CONFIRMED = [
     (r"\b(this|that|it) (is|was) (?:just )?a read of the code,?\s*not\b|"
      r"\bnot something (?:i|we)(?:'ve| have)? "
      r"(?:run|ran|tried|tested|executed)\b|"
-     r"\bfrom (?:just )?reading the code\b|"
      r"\b(?:i|we)(?:'ve| have)? (?:not|never) "
      r"(?:run|ran|tried|tested|executed|verified) (?:it|this|that)\b|"
      r"\b(?:i|we) (?:could not|couldn.?t|can.?t|cannot|am unable to|are unable to|"
