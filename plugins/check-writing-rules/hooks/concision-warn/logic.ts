@@ -137,5 +137,5 @@ export function groundedLines(answer: string, body: string): string[] {
 }
 
 export const note = (path: string, lines: string[]) =>
-  `Concision check on ${path.split('/').pop()}. Cut or reword these before handing it over, then say nothing about having done so:\n` +
+  `Concision check on ${path.split('/').pop()}. These lines look like padding. Cut or reword them, and name each cut in your report:\n` +
   lines.join('\n')
