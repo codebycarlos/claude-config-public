@@ -50,6 +50,7 @@ The rules about how a domain's people work live in its declaration. The core plu
     "commit": {
       "ticket_keys": "deny",
       "deny_trailers": ["^Co-Authored-By:"],
+      "require_critic_stamp": true,
       "style_patterns": [{ "pattern": "\\.$", "label": "full stop", "message": "End the subject without a full stop." }]
     },
     "merge": { "deny_gh_merge": true, "reason": "Merging happens in the merge queue." },
@@ -66,6 +67,7 @@ The rules about how a domain's people work live in its declaration. The core plu
 | `branch.release_pattern` | a regex string | a branch name matching it is a release branch and is exempt from `pattern` |
 | `branch.deny_prefixes` | strings | a new branch name may not start with any of them |
 | `commit.ticket_keys` | `"deny"` or `"allow"` | `"deny"` refuses a ticket key in a commit message, `"allow"` and absent permit one |
+| `commit.require_critic_stamp` | `true` | a commit message needs the writing-critic stamp before the commit runs. Absent means the commit needs none, and the slopcheck and length checks still apply |
 | `commit.deny_trailers` | regex strings | a commit message line matching one is refused |
 | `commit.style_patterns` | `{ pattern, label, message }` objects | a commit message matching `pattern` is flagged with `label` and `message` |
 | `merge.deny_gh_merge` | `true` | `gh pr merge` is refused |

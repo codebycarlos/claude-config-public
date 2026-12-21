@@ -24,6 +24,19 @@ import {
 type Dollar = any
 type Event = Record<string, any>
 
+const POLICY_TOOL = 'mcp__fence-work-by-domain__policy'
+
+async function commitNeedsStamp($: Dollar) {
+  try {
+    const answer = await $.tool.call({ tool: POLICY_TOOL })
+    const raw = typeof answer?.result === 'string' ? JSON.parse(answer.result) : answer?.result
+
+    return raw?.commit?.require_critic_stamp === true
+  } catch {
+    return false
+  }
+}
+
 function makeIo($: Dollar, home: string): Io {
   return {
     home,
@@ -140,7 +153,10 @@ async function refusal($: Dollar, memo: Memo, io: Io, home: string, cwd: string 
   if (long) {
     return long
   }
-  if (isSetupCommit || !verdict || (await pendingReview(command, io))) {
+  if (!verdict || (await pendingReview(command, io))) {
+    return undefined
+  }
+  if (surface === 'commit' && !(await commitNeedsStamp($))) {
     return undefined
   }
   const stamps = ((await $.store.get('stamps')) as Array<{ digest?: string }> | undefined) ?? []

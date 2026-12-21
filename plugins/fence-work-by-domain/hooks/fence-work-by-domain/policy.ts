@@ -7,7 +7,7 @@ export type StylePattern = { pattern: string; label: string; message: string }
 
 export type Policy = {
   branch?: { pattern?: string; release_pattern?: string; deny_prefixes?: string[] }
-  commit?: { ticket_keys?: 'deny' | 'allow'; deny_trailers?: string[]; style_patterns?: StylePattern[] }
+  commit?: { ticket_keys?: 'deny' | 'allow'; deny_trailers?: string[]; style_patterns?: StylePattern[]; require_critic_stamp?: true }
   merge?: { deny_gh_merge?: boolean; reason?: string }
   push?: { lint_command?: string; lint_files_glob?: string }
   workflow?: { required_skill?: { plugin: string; skill: string } }
@@ -62,7 +62,7 @@ export function policyOf(data: Record<string, unknown>): Policy {
     if (value !== undefined) policy[key] = value
   }
   set('branch', keep({ pattern: text(branch?.pattern), release_pattern: text(branch?.release_pattern), deny_prefixes: texts(branch?.deny_prefixes) }))
-  set('commit', keep({ ticket_keys: ticketKeys, deny_trailers: texts(commit?.deny_trailers), style_patterns: stylePatterns(commit?.style_patterns) }))
+  set('commit', keep({ ticket_keys: ticketKeys, deny_trailers: texts(commit?.deny_trailers), style_patterns: stylePatterns(commit?.style_patterns), require_critic_stamp: commit?.require_critic_stamp === true ? true : undefined }))
   set('merge', keep({ deny_gh_merge: merge?.deny_gh_merge === true ? true : undefined, reason: text(merge?.reason) }))
   set('push', keep({ lint_command: text(push?.lint_command), lint_files_glob: text(push?.lint_files_glob) }))
   set('workflow', named ? { required_skill: { plugin: plugin!, skill: name! } } : undefined)

@@ -11,6 +11,8 @@ type World = {
   noStore?: boolean
   probeOut?: string
   probeExit?: number
+  policy?: Record<string, unknown>
+  noPolicy?: boolean
 }
 
 const HOME = '/home/h'
@@ -88,7 +90,13 @@ async function setup($: any, on: any, world: World = {}) {
 
     return { value: { exitCode: 0, stdout: 'Flesch 61', stderr: '' } }
   })
-  on('tool.call', () => ({ result: {} }))
+  on('tool.call', (_: any, e: any) => {
+    if (e.tool === 'mcp__fence-work-by-domain__policy' && world.noPolicy) {
+      throw new Error('no tool has that name')
+    }
+
+    return { result: JSON.stringify(world.policy ?? { commit: { require_critic_stamp: true } }) }
+  })
   await $.session.start({ cwd: '/Users/x/Code/example', surface: 'terminal', isInteractive: true })
 
   return seen
@@ -140,11 +148,43 @@ test('a stamped message with a phrasing hit is still refused', async ($, on) => 
 })
 
 
-test('a commit in the setup repo skips the stamp and checks the phrasing for chat', async ($, on) => {
-  const seen = await setup($, on, { toplevel: '/Users/x/Code/claude-config-public' })
+test('a commit in the setup repo checks the phrasing for chat', async ($, on) => {
+  const seen = await setup($, on, { toplevel: '/Users/x/Code/claude-config-public', policy: {} })
   const answer: any = await call($, { tool: 'Bash', command: 'git commit -m "chore: tidy the helper"' })
   expect(answer.deny).toBeUndefined()
   expect(seen.helper.at(-1).dest).toBe('chat')
+})
+
+test('a commit in a domain with no stamp rule needs no stamp', async ($, on) => {
+  await setup($, on, { policy: {} })
+  const answer: any = await call($, { tool: 'Bash', command: 'git commit -m "chore: tidy the helper"' })
+  expect(answer.deny).toBeUndefined()
+})
+
+test('a commit with the policy tool missing needs no stamp', async ($, on) => {
+  await setup($, on, { noPolicy: true })
+  const answer: any = await call($, { tool: 'Bash', command: 'git commit -m "chore: tidy the helper"' })
+  expect(answer.deny).toBeUndefined()
+})
+
+test('a commit in a domain that asks for a stamp is refused without one, even in the setup repo', async ($, on) => {
+  await setup($, on, { toplevel: '/Users/x/Code/claude-config-public' })
+  const answer: any = await call($, { tool: 'Bash', command: 'git commit -m "chore: tidy the helper"' })
+  expect(reasonOf(answer)).toContain('no critic stamp')
+})
+
+test('a commit with no stamp rule still hits the length ceiling and the phrasing check', async ($, on) => {
+  await setup($, on, { policy: {}, hit: /delve/ })
+  const long: any = await call($, { tool: 'Bash', command: 'git commit -F /w/long.txt' })
+  expect(reasonOf(long)).toContain('ceiling of 105 for a commit')
+  const phrase: any = await call($, { tool: 'Bash', command: 'git commit -m "fix: delve into the widget\n\nIt moves."' })
+  expect(reasonOf(phrase)).toContain('slopcheck hit')
+})
+
+test('a Slack message in a domain with no stamp rule still needs one', async ($, on) => {
+  await setup($, on, { policy: {} })
+  const answer: any = await call($, { tool: 'mcp__claude_ai_Slack__slack_send_message', channel: 'C1', text: 'on it, pushing in a bit' })
+  expect(reasonOf(answer)).toContain('no critic stamp')
 })
 
 

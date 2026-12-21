@@ -4,7 +4,7 @@ import { HOME, ROOT } from './fixture'
 
 const FULL = {
   branch: { pattern: '^a/', release_pattern: '^release/', deny_prefixes: ['wip/'] },
-  commit: { ticket_keys: 'deny', deny_trailers: ['^X:'], style_patterns: [{ pattern: '\\.$', label: 'stop', message: 'No full stop.' }] },
+  commit: { ticket_keys: 'deny', deny_trailers: ['^X:'], style_patterns: [{ pattern: '\\.$', label: 'stop', message: 'No full stop.' }], require_critic_stamp: true },
   merge: { deny_gh_merge: true, reason: 'Use the queue.' },
   push: { lint_command: 'bun run lint', lint_files_glob: '**/*.ts' },
   workflow: { required_skill: { plugin: 'flow@acme', skill: 'ship' } },
@@ -24,7 +24,7 @@ test('a wrong-typed key adds no rule', () => {
   const policy = policyOf({
     policy: {
       branch: { pattern: 4, deny_prefixes: 'wip/' },
-      commit: { ticket_keys: 'maybe', deny_trailers: [1, ''], style_patterns: [{ pattern: 'x' }] },
+      commit: { ticket_keys: 'maybe', deny_trailers: [1, ''], style_patterns: [{ pattern: 'x' }], require_critic_stamp: 'yes' },
       merge: { deny_gh_merge: 'yes' },
       workflow: { required_skill: { plugin: 'flow@acme' } },
       checker_tool: '',
