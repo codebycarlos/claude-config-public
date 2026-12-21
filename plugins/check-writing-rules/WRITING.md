@@ -226,9 +226,11 @@ ease 60, the plain English level GOV.UK asks for
   2. **`writing-critic`**, a fresh-context agent. Once slopcheck is clean, send every draft that
      leaves under my name to it with the file path and nothing else. It judges what a script
      cannot, and stamps the text it passes. The Stop hook sends back a fenced draft that has no
-     stamp. A commit message is the exception: it needs the critic only where the domain's policy
-     sets `commit.require_critic_stamp` (read it with `mcp__fence-work-by-domain__policy`, which
-     returns `{}` outside a domain that sets it). Everywhere else slopcheck alone covers it.
+     stamp.
+
+     A commit message needs the critic only where the domain's policy sets
+     `commit.require_critic_stamp` (read it with `mcp__fence-work-by-domain__policy`). Elsewhere
+     slopcheck alone covers it.
 - The two commands, joined by a semicolon so the reading level still prints when
   slopcheck finds hits and exits non-zero. Pass `--for` with where the copy is headed, so the
   ledger records the surface and the fix is sent to the right hand: `chat` (the default), `slack`,
