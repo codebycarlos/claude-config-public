@@ -4,7 +4,7 @@ description: Runs the health check over the Claude configuration and says what e
 context: fork
 model: claude-sonnet-5-6
 metadata:
-  version: "2.0.3"
+  version: "2.0.4"
 ---
 
 # Checking the Claude setup
@@ -22,8 +22,8 @@ python3 <config repo>/plugins/maintain-agent-config/scripts/setup-doctor.py --qu
 python3 <config repo>/plugins/maintain-agent-config/scripts/setup-doctor.py --only hooks conventions
 ```
 
-`deploy-config.py` runs it after every deploy. A check needing something the machine lacks, such as the private half or
-chezmoi, prints `skip`, so a colleague's copy of the public repo gets the generic half and no
+`deploy-config.py` runs it after every deploy. A check needing something the machine lacks, such as the private half,
+prints `skip`, so a colleague's copy of the public repo gets the generic half and no
 false failures. Exit status 1 means at least one check failed.
 
 ## Reading a failure

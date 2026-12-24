@@ -2,7 +2,7 @@
 name: change-claude-setup
 description: How to change the author's Claude configuration - the instruction files, skills, hooks, agents and scripts in the config repo that holds this plugin. Covers where every file lives, deploying a change so it actually loads, and what to do when the repo and the deployed copy disagree. Use whenever editing anything under ~/.claude or in the config repo, adding or changing a skill or hook, or when the session-start guard says the config is out of step.
 metadata:
-  version: "2.10.0"
+  version: "2.10.1"
 ---
 
 # Changing the Claude configuration
@@ -142,7 +142,7 @@ prompt in that session, whatever `settings.json` says now. The order below keeps
 4. Finish by checking that every hook path in `settings.json` exists and that a fresh
    `claude -p --model <probe model from this plugin's `models.json`> "Reply with the single word OK."` answers.
 6. A change is not done at "staged" or "committed": it is deployed, committed and pushed in the same turn, and a brief for a subagent that touches either config repo says "commit and push". A deploy health check that fails "committed and pushed" means push now. This overrides any line saying pushing is the author's call.
-7. `deploy-config.py` copies git-tracked files only, so `git add` a new hook, script or skill before deploying, or it stays undeployed with no warning. `settings.json` lives in the private repo, whose tracked copy carries the absolute hook paths; the public repo has only `settings.example.json`. Never put Claude configuration in the chezmoi dotfiles repo (`.claude` is in its `.chezmoiignore`): a stale copy there overwrites the live config on `chezmoi apply`.
+7. `deploy-config.py` copies git-tracked files only, so `git add` a new hook, script or skill before deploying, or it stays undeployed with no warning. `settings.json` lives in the private repo, whose tracked copy carries the absolute hook paths; the public repo has only `settings.example.json`.
 8. When a message says a breakage is already patched, check that the patch works (paths resolve, a fresh prompt answers) and carry on from there. Roll back only when the author asks or the patch fails, since a rollback undoes the migration's live progress.
 
 9. Commit before deploying anything a running process loads. `deploy-config.py` refuses to overwrite a deployed file whose content exists in no commit, so deploying a mid-change tree and then editing again strands the deployed copy and breaks tools that load it (a home page imported an export the stranded file lacked). For a stranded file, run the tool from the repo path to keep it up, show the author the diff, and ask before `--force`.

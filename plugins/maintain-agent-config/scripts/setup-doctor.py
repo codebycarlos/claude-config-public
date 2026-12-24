@@ -6,7 +6,7 @@ a script can decide: a rule committed but never deployed, a hook registered at
 a path that does not exist, a plugin whose name differs between folders,
 a sleep hold left on after the session ended. Run it after a deploy and any
 time the setup feels off. A check whose prerequisite is missing on this machine
-(no private half, no chezmoi, no Windows daemons) is skipped rather than failed,
+(no private half, no Windows daemons) is skipped rather than failed,
 so the same script works on a colleague's copy.
 
   python3 plugins/maintain-agent-config/scripts/setup-doctor.py            # every check, one line each
@@ -344,25 +344,6 @@ def single_config_dir(ctx):
         for line in (read_text(Path.home() / name) or "").splitlines():
             if re.match(r"\s*(export\s+)?CLAUDE_CONFIG_DIR=", line):
                 problems.append(f"~/{name} sets CLAUDE_CONFIG_DIR for every session")
-    return problems
-
-
-@check("deploy", "chezmoi leaves .claude alone")
-def chezmoi_ignores(ctx):
-    if not shutil.which("chezmoi"):
-        raise Skip("chezmoi not installed")
-    try:
-        source = subprocess.run(["chezmoi", "source-path"], capture_output=True, text=True, timeout=10).stdout.strip()
-    except (OSError, subprocess.SubprocessError):
-        raise Skip("chezmoi source-path failed")
-    if not source:
-        raise Skip("chezmoi has no source directory")
-    problems = []
-    if (Path(source) / "dot_claude").exists():
-        problems.append(f"{source}/dot_claude exists and would overwrite the live config on apply")
-    ignore = read_text(Path(source) / ".chezmoiignore") or ""
-    if not re.search(r"^\s*\.claude\b", ignore, re.M):
-        problems.append(".chezmoiignore does not list .claude")
     return problems
 
 
@@ -1160,6 +1141,7 @@ def instruction_files_clean(ctx):
 # settings.json and the READMEs, whose home paths are literal, and daemons/,
 # whose labels are registered with launchd and whose root script cannot use ~.
 NAME_EXEMPT = (
+    "mac-settings/",
     "identity.json",
     "daemons/",
     "WRITING-SAMPLES.md",
