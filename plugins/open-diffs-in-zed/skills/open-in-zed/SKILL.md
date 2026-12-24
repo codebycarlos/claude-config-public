@@ -8,7 +8,7 @@ description: >-
   your changes"). It carries the one command that keeps being missed, `zed
   --diff`, and the `open-zed-diff` tool that builds the trees a git range needs before it goes through it.
 metadata:
-  version: "2.2.2"
+  version: "2.2.3"
 ---
 
 # Showing the user something in Zed
@@ -148,6 +148,4 @@ panes are unlabelled.
 
 ## Settings
 
-Chezmoi owns the Zed configuration, `keymap.json` and the settings file under
-`dot_config/zed`. Change it there rather than in the live copy, and follow the
-chezmoi flow the dotfiles repo uses.
+Zed reads `keymap.json` and `settings.json` from `~/.config/zed`. Change them there.
