@@ -5,6 +5,11 @@
   },
   "plugins": [
     {
+      "name": "launch-cloud-sessions",
+      "source": "./launch-cloud-sessions",
+      "description": "Send a task to a Claude Code cloud session from a local session and bring the answer back"
+    },
+    {
       "name": "check-writing-rules",
       "source": "./check-writing-rules",
       "description": "Writing rules enforced: reply length and phrasing checks, the slopcheck tool and emission guard, drafting in the author's voice, document style, the miss ledger, and the critic and fact-checker agents"
