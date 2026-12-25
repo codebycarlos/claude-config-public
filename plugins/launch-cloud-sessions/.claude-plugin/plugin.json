@@ -1,6 +1,6 @@
 {
   "name": "launch-cloud-sessions",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Send a task to a Claude Code cloud session from a local session and bring the answer back",
   "author": {
     "name": "claude-config-public"

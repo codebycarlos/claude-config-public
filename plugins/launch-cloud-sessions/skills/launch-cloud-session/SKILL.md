@@ -7,7 +7,7 @@ description: >-
   local subagents, and not for work that needs macOS, a local app, a VM or
   local credentials.
 metadata:
-  version: "1.0.0"
+  version: "1.0.1"
 ---
 
 # Launching a cloud session
