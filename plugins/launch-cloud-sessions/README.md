@@ -5,11 +5,11 @@ reads the answer back.
 
 | Kind | Name | Job |
 |---|---|---|
-| Skill | `launch-cloud-session` | When and how to send a task, and what needs your approval |
+| Skill | `launch-cloud-session` | When and how to send a task, and how to read the answer |
 | Script | `launch-cloud-session.py` | Runs `claude --cloud`, which needs a terminal, in a hidden one |
 
-It stops and asks before sending a repository you do not own, or uploading a local folder.
-It needs `gh` signed in and a claude.ai login.
+It sends any GitHub repository without asking. Claude Code's own upload prompt is left for you.
+It needs a claude.ai login.
 
 ## Install
 
