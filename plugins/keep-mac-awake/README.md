@@ -24,7 +24,7 @@ To remove it, run `sudo <plugin folder>/scripts/uninstall.sh` before uninstallin
 - When the helper stops.
 
 With the lid closed, on battery or when hot, the helper also puts the Mac to sleep at once. A
-background shell on its own does not count as work.
+background command on its own does not count as work.
 
 The plugin warns you when it holds the Mac awake on battery and when the charger is unplugged.
 
@@ -32,7 +32,7 @@ The plugin warns you when it holds the Mac awake on battery and when the charger
 
 The helper runs as root and only ever changes `pmset disablesleep`, restoring only what it set.
 It reads a request only from a private file its user owns, naming a live process of that user,
-and takes nothing from it but the hold limit.
+and reads only the hold limit from it.
 
 Another tool that turns `disablesleep` off can undo this hold until the next check, 10 seconds
 at most.
