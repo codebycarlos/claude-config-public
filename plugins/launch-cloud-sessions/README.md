@@ -8,7 +8,11 @@ reads the answer back.
 | Skill | `launch-cloud-session` | When and how to send a task, and how to read the answer |
 | Script | `launch-cloud-session.py` | Runs `claude --cloud`, which needs a terminal, in a hidden one |
 
-It sends any GitHub repository without asking. Claude Code's own upload prompt is left for you.
+It launches without asking you. If Claude Code asks to upload your local repository, the script
+answers yes, including for code that belongs to an employer or client. An upload can hold all
+branches, unpushed commits and uncommitted changes to tracked files, and Claude Code does not ask
+again for that repository. [Claude Code's docs](https://code.claude.com/docs/en/claude-code-on-the-web#send-local-repositories-without-github)
+list what is left out and which repositories are refused.
 It needs a claude.ai login.
 
 ## Install
