@@ -5,7 +5,8 @@ charger or battery. Several sessions share one hold.
 
 ## Set up
 
-Install the plugin, then install the helper once. It needs the Swift compiler from the Command
+Install the plugin with `/plugin install keep-mac-awake --marketplace <owner>/claude-config-public`,
+then install the helper once. It needs the Swift compiler from the Command
 Line Tools.
 
 ```text
