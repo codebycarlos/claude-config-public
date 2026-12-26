@@ -17,3 +17,4 @@ Claude Code plugins for writing like a colleague, following git and ticket conve
 | [`launch-cloud-sessions`](plugins/launch-cloud-sessions/README.md) | Sends a task to a cloud session and reads the answer back |
 | [`hide-routine-tool-rows`](plugins/hide-routine-tool-rows/README.md) | Hides routine tool rows in the transcript |
 | [`wrap-typescript-language-server`](plugins/wrap-typescript-language-server/README.md) | Caps the Node heap of the TypeScript language server |
+| [`keep-mac-awake`](plugins/keep-mac-awake/README.md) | Keeps the Mac awake while a session works, lid closed included |

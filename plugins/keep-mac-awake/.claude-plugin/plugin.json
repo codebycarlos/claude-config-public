@@ -1,0 +1,18 @@
+{
+  "name": "keep-mac-awake",
+  "version": "1.0.0",
+  "description": "Keeps the Mac awake while a Claude Code session is working, lid closed included, and lets it sleep when it runs hot",
+  "author": {
+    "name": "claude-config-public"
+  },
+  "userConfig": {
+    "holdHours": {
+      "type": "number",
+      "title": "Hold limit in hours",
+      "description": "Longest one unbroken stretch of work keeps the Mac awake, from 1 to 24",
+      "default": 24,
+      "min": 1,
+      "max": 24
+    }
+  }
+}

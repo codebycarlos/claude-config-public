@@ -27,6 +27,7 @@
     "wrap-typescript-language-server@claude-config-public": true,
     "launch-cloud-sessions@claude-config-public": true,
     "fix-chrome-extension-connection@claude-config-public": true,
+    "keep-mac-awake@claude-config-public": true,
     "maintain-agent-config@claude-config-public": true,
     "design-ui-mockups@claude-config-public": true,
     "check-writing-rules@claude-config-public": true,

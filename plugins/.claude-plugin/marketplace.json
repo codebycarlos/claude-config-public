@@ -5,6 +5,11 @@
   },
   "plugins": [
     {
+      "name": "keep-mac-awake",
+      "source": "./keep-mac-awake",
+      "description": "Keeps the Mac awake while a Claude Code session is working, lid closed included, and lets it sleep when it runs hot"
+    },
+    {
       "name": "launch-cloud-sessions",
       "source": "./launch-cloud-sessions",
       "description": "Send a task to a Claude Code cloud session from a local session and bring the answer back"
