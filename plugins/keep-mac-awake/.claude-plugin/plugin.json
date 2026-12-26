@@ -1,6 +1,6 @@
 {
   "name": "keep-mac-awake",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Keeps the Mac awake while a Claude Code session is working, lid closed included, and lets it sleep when it runs hot",
   "author": {
     "name": "claude-config-public"
