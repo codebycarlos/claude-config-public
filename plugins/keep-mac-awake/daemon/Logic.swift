@@ -4,6 +4,13 @@ import Foundation
 let staleAfter: TimeInterval = 120
 let maxHoldHours = 24
 let maxRequestBytes = 64
+/// On battery at this charge or lower, the Mac may sleep.
+let batteryFloor = 20
+/// How long after the Mac was last hot before it is held again.
+let heatCooldown: TimeInterval = 600
+/// How long without a live request before the hold limit starts again.
+let restBeforeReset: TimeInterval = 600
+let commandTimeout: TimeInterval = 5
 
 struct FileFacts {
     let isRegular: Bool
@@ -37,42 +44,89 @@ struct Request {
 }
 
 func thermalWarning(_ report: String) -> Bool {
-    report.range(of: #"warning level [1-9]"#, options: .regularExpression) != nil
+    report.range(of: #"(?i)warning level\s*=\s*[1-9]"#, options: .regularExpression) != nil
         || report.range(of: #"(?m)CPU_Speed_Limit\s*=\s*[0-9]{1,2}\s*$"#, options: .regularExpression) != nil
+}
+
+/// The charge in percent from `pmset -g batt`, or nil when not running on battery.
+func parseBatteryLevel(_ report: String) -> Int? {
+    guard report.contains("'Battery Power'"), let found = report.range(of: #"[0-9]{1,3}(?=%)"#, options: .regularExpression) else { return nil }
+    return Int(report[found])
+}
+
+/// Runs a command, killing it and reporting failure if it outlasts the timeout.
+func runCommand(_ path: String, _ arguments: [String], timeout: TimeInterval = commandTimeout) -> (ok: Bool, output: String) {
+    let process = Process()
+    process.executableURL = URL(fileURLWithPath: path)
+    process.arguments = arguments
+    let pipe = Pipe()
+    process.standardOutput = pipe
+    process.standardError = FileHandle.nullDevice
+    do { try process.run() } catch { return (false, "") }
+    let done = DispatchSemaphore(value: 0)
+    var data = Data()
+    DispatchQueue.global().async {
+        data = pipe.fileHandleForReading.readDataToEndOfFile()
+        process.waitUntilExit()
+        done.signal()
+    }
+    guard done.wait(timeout: .now() + timeout) == .success else {
+        kill(process.processIdentifier, SIGKILL)
+        return (false, "")
+    }
+    return (process.terminationStatus == 0, String(data: data, encoding: .utf8) ?? "")
+}
+
+/// What one pass hands to the next.
+struct Memory: Codable, Equatable {
+    var since: Date?
+    var lastLive: Date?
+    var lastHot: Date?
 }
 
 struct Decision: Equatable {
     let hold: Bool
-    let since: Date?
+    let memory: Memory
     let reason: String
 }
 
-func decide(requests: [Request], processOwner: (Int32) -> uid_t?, hot: Bool, since: Date?, now: Date) -> Decision {
+func decide(requests: [Request], processOwner: (Int32) -> uid_t?, hot: Bool, battery: Int?, memory: Memory, now: Date) -> Decision {
+    var memory = memory
+    if let last = memory.lastLive, now.timeIntervalSince(last) > restBeforeReset { memory.since = nil }
+    if hot { memory.lastHot = now }
     let live = requests.filter { now.timeIntervalSince($0.written) <= staleAfter && processOwner($0.pid) == $0.uid }
-    guard let limit = live.map(\.holdHours).min() else { return Decision(hold: false, since: nil, reason: "no session working") }
-    let start = since ?? now
-    if hot { return Decision(hold: false, since: start, reason: "the Mac is hot") }
-    if now.timeIntervalSince(start) > TimeInterval(limit * 3600) { return Decision(hold: false, since: start, reason: "held for over \(limit) hours") }
-    return Decision(hold: true, since: start, reason: "session working")
+    func release(_ reason: String) -> Decision { Decision(hold: false, memory: memory, reason: reason) }
+    guard let limit = live.map(\.holdHours).min() else { return release("no session working") }
+    let start = memory.since ?? now
+    memory.since = start
+    memory.lastLive = now
+    if hot { return release("the Mac is hot") }
+    if let last = memory.lastHot, now.timeIntervalSince(last) < heatCooldown { return release("cooling down after heat") }
+    if let battery, battery <= batteryFloor { return release("battery at \(battery)%") }
+    if now.timeIntervalSince(start) > TimeInterval(limit * 3600) { return release("held for over \(limit) hours") }
+    return Decision(hold: true, memory: memory, reason: "session working")
 }
 
 /// Everything that touches the machine, behind a protocol so tests never change a real setting.
 protocol Power {
-    func sleepDisabled() -> Bool
+    /// Nil when the setting could not be read.
+    func sleepDisabled() -> Bool?
     func setSleepDisabled(_ disabled: Bool) -> Bool
     /// Whether this helper, and no one else, turned sleep off.
     var owned: Bool { get nonmutating set }
     func hot() -> Bool
     func lidClosed() -> Bool
-    func onBattery() -> Bool
+    func batteryLevel() -> Int?
     func sleepNow()
 }
 
 /// Moves the setting towards the decision, restoring only what this helper set.
 func apply(_ decision: Decision, to power: Power, stopping: Bool = false, log: (String) -> Void) {
     if decision.hold {
-        guard !power.sleepDisabled() else { return }
+        guard power.sleepDisabled() == false else { return }
         power.owned = true
+        // Without the marker nothing would ever restore sleep.
+        guard power.owned else { log("could not record ownership, sleep left alone"); return }
         if power.setSleepDisabled(true) {
             log("sleep disabled (\(decision.reason))")
         } else {
@@ -82,12 +136,12 @@ func apply(_ decision: Decision, to power: Power, stopping: Bool = false, log: (
         return
     }
     guard power.owned else { return }
-    guard power.sleepDisabled() else { power.owned = false; return }
+    guard power.sleepDisabled() != false else { power.owned = false; return }
     guard power.setSleepDisabled(false) else { log("pmset -a disablesleep 0 failed"); return }
     power.owned = false
     log("sleep restored (\(decision.reason))")
     // The lid-close event has already passed, so ask for the sleep it would have caused.
-    if !stopping, power.lidClosed(), power.onBattery() || power.hot() {
+    if !stopping, power.lidClosed(), power.batteryLevel() != nil || power.hot() {
         log("lid closed: sleeping now")
         power.sleepNow()
     }

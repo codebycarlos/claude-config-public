@@ -3,7 +3,7 @@ import Foundation
 
 let stateDirectory = "/var/db/keep-mac-awake"
 let ownedPath = stateDirectory + "/owned"
-let sincePath = stateDirectory + "/since"
+let memoryPath = stateDirectory + "/memory.json"
 let logPath = "/var/log/keep-mac-awake.log"
 
 func log(_ line: String) {
@@ -20,24 +20,13 @@ func log(_ line: String) {
     }
 }
 
-func run(_ path: String, _ arguments: [String]) -> (ok: Bool, output: String) {
-    let process = Process()
-    process.executableURL = URL(fileURLWithPath: path)
-    process.arguments = arguments
-    let pipe = Pipe()
-    process.standardOutput = pipe
-    process.standardError = FileHandle.nullDevice
-    do { try process.run() } catch { return (false, "") }
-    let data = pipe.fileHandleForReading.readDataToEndOfFile()
-    process.waitUntilExit()
-    return (process.terminationStatus == 0, String(data: data, encoding: .utf8) ?? "")
-}
-
 struct Mac: Power {
-    func sleepDisabled() -> Bool {
-        run("/usr/bin/pmset", ["-g"]).output.range(of: #"(?m)^\s*SleepDisabled\s+1"#, options: .regularExpression) != nil
+    func sleepDisabled() -> Bool? {
+        let report = runCommand("/usr/bin/pmset", ["-g"])
+        guard report.ok else { return nil }
+        return report.output.range(of: #"(?m)^\s*SleepDisabled\s+1"#, options: .regularExpression) != nil
     }
-    func setSleepDisabled(_ disabled: Bool) -> Bool { run("/usr/bin/pmset", ["-a", "disablesleep", disabled ? "1" : "0"]).ok }
+    func setSleepDisabled(_ disabled: Bool) -> Bool { runCommand("/usr/bin/pmset", ["-a", "disablesleep", disabled ? "1" : "0"]).ok }
     var owned: Bool {
         get { FileManager.default.fileExists(atPath: ownedPath) }
         nonmutating set {
@@ -47,13 +36,13 @@ struct Mac: Power {
     }
     func hot() -> Bool {
         let state = ProcessInfo.processInfo.thermalState
-        return state == .serious || state == .critical || thermalWarning(run("/usr/bin/pmset", ["-g", "therm"]).output)
+        return state == .serious || state == .critical || thermalWarning(runCommand("/usr/bin/pmset", ["-g", "therm"]).output)
     }
     func lidClosed() -> Bool {
-        run("/usr/sbin/ioreg", ["-r", "-k", "AppleClamshellState", "-d", "1"]).output.contains("\"AppleClamshellState\" = Yes")
+        runCommand("/usr/sbin/ioreg", ["-r", "-k", "AppleClamshellState", "-d", "1"]).output.contains("\"AppleClamshellState\" = Yes")
     }
-    func onBattery() -> Bool { run("/usr/bin/pmset", ["-g", "batt"]).output.contains("'Battery Power'") }
-    func sleepNow() { _ = run("/usr/bin/pmset", ["sleepnow"]) }
+    func batteryLevel() -> Int? { parseBatteryLevel(runCommand("/usr/bin/pmset", ["-g", "batt"]).output) }
+    func sleepNow() { _ = runCommand("/usr/bin/pmset", ["sleepnow"]) }
 }
 
 func processOwner(_ pid: Int32) -> uid_t? {
@@ -97,16 +86,15 @@ func requests() -> [Request] {
 
 let mac = Mac()
 
+var memory = FileManager.default.contents(atPath: memoryPath).flatMap { try? JSONDecoder().decode(Memory.self, from: $0) } ?? Memory()
+
 func pass() {
     let found = requests()
-    let since = (try? String(contentsOfFile: sincePath, encoding: .utf8)).flatMap(Double.init).map(Date.init(timeIntervalSince1970:))
-    let decision = decide(requests: found, processOwner: processOwner, hot: !found.isEmpty && mac.hot(), since: since, now: Date())
+    let decision = decide(requests: found, processOwner: processOwner, hot: !found.isEmpty && mac.hot(),
+                          battery: found.isEmpty ? nil : mac.batteryLevel(), memory: memory, now: Date())
     apply(decision, to: mac, log: log)
-    if let start = decision.since {
-        try? String(start.timeIntervalSince1970).write(toFile: sincePath, atomically: true, encoding: .utf8)
-    } else {
-        try? FileManager.default.removeItem(atPath: sincePath)
-    }
+    memory = decision.memory
+    try? JSONEncoder().encode(memory).write(to: URL(fileURLWithPath: memoryPath), options: .atomic)
 }
 
 try? FileManager.default.createDirectory(atPath: stateDirectory, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o755])
@@ -115,7 +103,7 @@ let stops = [SIGTERM, SIGINT].map { number in
     signal(number, SIG_IGN)
     let source = DispatchSource.makeSignalSource(signal: number, queue: .main)
     source.setEventHandler {
-        apply(Decision(hold: false, since: nil, reason: "helper stopping"), to: mac, stopping: true, log: log)
+        apply(Decision(hold: false, memory: memory, reason: "helper stopping"), to: mac, stopping: true, log: log)
         exit(0)
     }
     source.resume()

@@ -19,8 +19,9 @@ To remove it, run `sudo <plugin folder>/scripts/uninstall.sh` before uninstallin
 
 - 60 seconds after the last session stops working or starts waiting on you.
 - When a session ends, its process dies or it stops reporting for two minutes.
-- When the Mac runs hot.
-- After the hold limit (the `holdHours` setting, 1 to 24, default 24) of unbroken work.
+- When the Mac runs hot, and for 10 minutes after.
+- On battery at 20% or lower.
+- After the hold limit (the `holdHours` setting, 1 to 24, default 24) of work. Only 10 minutes with no session working restarts the count.
 - When the helper stops.
 
 With the lid closed, on battery or when hot, the helper also puts the Mac to sleep at once. A
