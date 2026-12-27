@@ -14,7 +14,7 @@ function bottom(on: any, replies: string[], seen: string[]) {
 }
 
 function asking(on: any, ask: string) {
-  on('process.run', (_: any, e: any) => ({ value: { exitCode: 0, stdout: e.argv[0] === 'pwd' ? '/work\n' : '', stderr: '' } }))
+  on('process.run', (_: any, e: any) => ({ value: { exitCode: 0, stdout: e.argv[0] === 'pwd' ? '/work\n' : '', stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }))
   on('fs.write', () => ({ value: undefined }))
   on('session.messages', () => ({ value: [{ role: 'user', text: ask, toolUses: [] }] }))
 }
@@ -57,7 +57,7 @@ test('a finished-agent notification is not taken for the author asking for revie
   const session = mock.session(on)
   const seen: string[] = []
   bottom(on, [words(400)], seen)
-  on('process.run', (_: any, e: any) => ({ value: { exitCode: 0, stdout: e.argv[0] === 'pwd' ? '/work\n' : '', stderr: '' } }))
+  on('process.run', (_: any, e: any) => ({ value: { exitCode: 0, stdout: e.argv[0] === 'pwd' ? '/work\n' : '', stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }))
   on('fs.write', () => ({ value: undefined }))
   on('session.messages', () => ({
     value: [

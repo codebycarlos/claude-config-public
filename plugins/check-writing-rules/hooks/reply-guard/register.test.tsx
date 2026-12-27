@@ -15,7 +15,7 @@ function bottom(on: any, replies: string[], seen: string[]) {
 }
 
 const slopRuns: string[][] = []
-let slop: (stdin: string) => any = () => ({ value: { exitCode: 0, stdout: '{"problem":null,"digests":[]}', stderr: '' } })
+let slop: (stdin: string) => any = () => ({ value: { exitCode: 0, stdout: '{"problem":null,"digests":[]}', stderr: '', isStdoutTruncated: false, isStderrTruncated: false } })
 
 function host(on: any, verdict: (stdin: string) => string) {
   on('process.run', (_: any, e: any) => {
@@ -24,11 +24,11 @@ function host(on: any, verdict: (stdin: string) => string) {
       slopRuns.push(argv)
       return slop(e.init.stdin)
     }
-    if (argv[0] === 'sh') return { value: { exitCode: 0, stdout: '/home/x/.claude', stderr: '' } }
+    if (argv[0] === 'sh') return { value: { exitCode: 0, stdout: '/home/x/.claude', stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }
     if (argv[0] === 'cat') return catResult(argv[1] ?? '')
-    if (argv[0] === 'pwd') return { value: { exitCode: 0, stdout: '/work\n', stderr: '' } }
+    if (argv[0] === 'pwd') return { value: { exitCode: 0, stdout: '/work\n', stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }
     const stdout = argv[2] === '/cache/tickets-plugin/1.0.0/hooks/ticket-title-guard.py' ? verdict(e.stdin) : ''
-    return { value: { exitCode: 0, stdout, stderr: '' } }
+    return { value: { exitCode: 0, stdout, stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }
   })
   on('session.messages', () => ({ value: [{ role: 'user', text: 'fix it', toolUses: [] }] }))
   on('fs.write', () => ({ value: undefined }))
@@ -41,7 +41,7 @@ const INSTALLED = JSON.stringify({
 
 function catResult(path: string) {
   const stdout = path.endsWith('reply-guards.json') ? JSON.stringify(['ticket-title-guard.py']) : INSTALLED
-  return { value: { exitCode: 0, stdout, stderr: '' } }
+  return { value: { exitCode: 0, stdout, stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }
 }
 
 const input = { turnId: 't1', index: 0, model: 'm', messageCount: 1 }
@@ -102,7 +102,7 @@ test('a four-backtick draft with a slopcheck hit is retried and the bad text is 
   host(on, () => '')
   slop = stdin => {
     const bad = JSON.parse(stdin).raw.includes('worth noting')
-    return { value: { exitCode: 0, stdout: JSON.stringify({ problem: bad ? 'A draft has a slopcheck hit: filler.' : null, digests: [] }), stderr: '' } }
+    return { value: { exitCode: 0, stdout: JSON.stringify({ problem: bad ? 'A draft has a slopcheck hit: filler.' : null, digests: [] }), stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }
   }
   const { shown } = await run($)
   expect(seen).toEqual([DRAFT_BAD, DRAFT_GOOD])
@@ -123,7 +123,7 @@ test('a failing slopcheck runner lets the reply through', async ($, on) => {
   const seen: string[] = []
   bottom(on, [DRAFT_BAD], seen)
   host(on, () => '')
-  slop = () => ({ value: { exitCode: 1, stdout: '', stderr: 'boom' } })
+  slop = () => ({ value: { exitCode: 1, stdout: '', stderr: 'boom', isStdoutTruncated: false, isStderrTruncated: false } })
   const { shown } = await run($)
   expect(shown).toEqual([DRAFT_BAD])
   expect(seen.length).toBe(1)
@@ -136,7 +136,7 @@ const QUOTED = 'Here it is.\n> The fix is in.'
 function digestOnly() {
   slop = stdin => {
     const stamped = JSON.parse(stdin).raw.includes('landed')
-    return { value: { exitCode: 0, stdout: JSON.stringify({ problem: null, digests: [stamped ? 'd-stamped' : 'd-unstamped'] }), stderr: '' } }
+    return { value: { exitCode: 0, stdout: JSON.stringify({ problem: null, digests: [stamped ? 'd-stamped' : 'd-unstamped'] }), stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }
   }
 }
 

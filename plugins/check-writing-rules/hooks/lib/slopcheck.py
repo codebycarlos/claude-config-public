@@ -915,10 +915,16 @@ _CODE_FENCE = re.compile(r"^([ \t]*)(`{3,}|~{3,}).*?(?:^[ \t]*\2[`~]*[ \t]*$|\Z)
 _INLINE_CODE = re.compile(r"(`+)(?!`).+?(?<!`)\1(?!`)")
 
 
+_FRONT_MATTER = re.compile(r"\A---\n.*?\n---(?=\n|\Z)", re.S)
+# A list item (a pattern or an id) or a literal block (a code example). A description is wording, so it stays.
+_HEADER_DATA = re.compile(r"^[ \t]*- .*$|^(?!description:)[\w-]+:[ \t]*\|[-+]?[ \t]*(?:\n(?:[ \t]+.*)?(?=\n))+", re.M)
+
+
 def strip_code(text):
-    """Blank fenced blocks and inline backtick spans, keeping every line number."""
+    """Blank fenced blocks, inline backtick spans and the data in a YAML header, keeping every line number."""
     def blank(m):
         return re.sub(r"[^\n]", " ", m.group(0))
+    text = _FRONT_MATTER.sub(lambda m: _HEADER_DATA.sub(blank, m.group(0)), text)
     return _INLINE_CODE.sub(blank, _CODE_FENCE.sub(blank, text))
 
 
@@ -2280,6 +2286,11 @@ def self_test(record=False, allow_rise=False):
     yield_bad = [c for c, want in yield_cases if len(list(yield_jargon(c))) != want]
     if yield_bad:
         print(f"self-test FAILED: yield rule wrong on {yield_bad}")
+        return 1
+    header = "---\ntitle: yield one\nids:\n  - 'yield'\nbreaks: |\n  yield a\n\n  yield b\ndescription: |\n  yield two\n---\n- yield three\n"
+    kept = [n for n, line in enumerate(strip_code(header).splitlines(), 1) if "yield" in line]
+    if kept != [2, 10, 12]:
+        print(f"self-test FAILED: the YAML header kept lines {kept}")
         return 1
     unkept = unkept_label_promises(CONFIRMED + OUTWARD_ONLY + WATCHLIST)
     if unkept:

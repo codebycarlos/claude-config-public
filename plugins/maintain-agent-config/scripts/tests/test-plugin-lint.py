@@ -6,6 +6,7 @@ Run with: python3 ~/Code/claude-config-public/plugins/maintain-agent-config/scri
 
 import importlib.util
 import json
+import shutil
 import sys
 import tempfile
 from pathlib import Path
@@ -99,6 +100,9 @@ with tempfile.TemporaryDirectory() as tmp:
     check("a matching pin and models.json pass", [k for k in lint.model_hits({"gamma": mroot})], [])
     (mroot / "agents" / "a.md").write_text("---\nname: a\nmodel: sonnet\n---\nDo the work.\n")
     check("a differing pin is flagged", ("model-pin", "gamma", "", "agents/a.md") in lint.model_hits({"gamma": mroot}), True)
+    (mroot / "models.json").write_text(json.dumps({"default": "claude-sonnet-5-5", "aliases": ["sonnet"]}))
+    check("a pin listed as an alias passes", [k for k in lint.model_hits({"gamma": mroot})], [])
+    (mroot / "models.json").write_text(json.dumps({"default": "claude-sonnet-5-5"}))
     (mroot / "agents" / "a.md").write_text("---\nname: a\nmodel: claude-sonnet-5-5\n---\nRun this on a Sonnet subagent.\n")
     check("a bare model name in prose is flagged", ("model-name", "gamma", "", "agents/a.md") in lint.model_hits({"gamma": mroot}), True)
     (mroot / "agents" / "a.md").write_text("---\nname: a\nmodel: claude-sonnet-5-5\n---\nPass claude-haiku-5-5 here.\n")
@@ -233,6 +237,20 @@ with tempfile.TemporaryDirectory() as tmp:
                         ("a bare agent name", "spawn sweep-up here\n")):
         core_notes.write_text(text)
         check(f"{label} is flagged", any(f.startswith("layer-name: core-one") for f in layer_fails()), True)
+    core_notes.write_text("x = 1\n")
+    (base / "claude-config-core" / "core-two" / ".claude-plugin").mkdir(parents=True)
+    (base / "claude-config-core" / "core-two" / ".claude-plugin" / "plugin.json").write_text(json.dumps({"name": "core-two"}))
+    core_notes.write_text("path = 'core-two'\n")
+    check("a named plugin with no dependency is flagged", any(f.startswith("name-in-code: core-one") for f in lint.lint(dirs, baseline)[0]), True)
+    paired = base / "paired.json"
+    paired.write_text(json.dumps({"optional_dependencies": [{"plugin": "core-one", "uses": "core-two", "reason": "works without it"}]}))
+    failures, notices = lint.lint(dirs, baseline, allow_path=paired)
+    check("a declared optional dependency passes", failures, [])
+    check("a declared optional dependency is printed", any(n.startswith("optional, declared: core-one uses core-two") for n in notices), True)
+    paired.write_text(json.dumps({"optional_dependencies": [{"plugin": "core-one", "uses": "gone", "reason": "x"}]}))
+    check("an optional dependency on a gone plugin fails", any("optional_dependencies core-one gone" in f for f in lint.lint(dirs, baseline, allow_path=paired)[0]), True)
+    shutil.rmtree(base / "claude-config-core" / "core-two")
+
     core_notes.write_text("run the do-the-thing skill\n")
     generic = base / "generic.json"
     generic.write_text(json.dumps({"generic_names": ["do-the-thing"]}))

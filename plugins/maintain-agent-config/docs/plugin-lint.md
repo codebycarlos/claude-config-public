@@ -21,7 +21,7 @@ A plugin may name another plugin only through a `dependencies` entry in its own 
 | cycle | Plugins that depend on each other in a loop |
 | reserved prefix | A plugin name starting with a reserved prefix |
 | `model-name` | A model name in a plugin file, outside `models.json` |
-| `model-pin` | An agent or skill `model:` line that differs from `models.json` |
+| `model-pin` | An agent or skill `model:` line that is neither the `default` nor one of the `aliases` in `models.json` |
 | duplicate name | One plugin name in two marketplaces, since the lint can read only one of them |
 
 ## Layers
@@ -51,13 +51,14 @@ when the file cannot be read.
 
 ## The allow list
 
-`--allow` reads a JSON file with four keys.
+`--allow` reads a JSON file with five keys.
 
 | Key | Meaning |
 |---|---|
 | `classic_hooks` | Command hooks that must stay, each with a reason |
 | `ignore_plugins` | Plugins the lint skips |
 | `exempt_paths` | Files that may name a plugin, each with a reason, such as a table that documents where plugins live |
+| `optional_dependencies` | A plugin that works with another when it is installed and runs without it, each with a reason. `plugin` may then name `uses` anywhere |
 | `generic_names` | Skill and agent names that `layer-name` leaves alone altogether |
 
 An entry that matches nothing, because its plugin, script or file is gone, fails with `allow-unused`, so a stale entry cannot stay. Prefer removing the name to adding an exemption.

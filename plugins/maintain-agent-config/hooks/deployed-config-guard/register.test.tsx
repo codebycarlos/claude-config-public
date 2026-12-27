@@ -20,9 +20,9 @@ function host(on: any, opts: { head?: string; same?: boolean; gitThrows?: boolea
   on('process.run', (_: any, e: any) => {
     if (opts.gitThrows) throw new Error('no git')
     const a = e.argv.join(' ')
-    if (a.includes('ls-files')) return { value: { exitCode: 0, stdout: 'WRITING.md\nREADME.md\nplugins/x.md\n', stderr: '' } }
-    if (a.includes('show')) return { value: { exitCode: 0, stdout: opts.head ?? 'old rule', stderr: '' } }
-    return { value: { exitCode: 1, stdout: '', stderr: '' } }
+    if (a.includes('ls-files')) return { value: { exitCode: 0, stdout: 'WRITING.md\nREADME.md\nplugins/x.md\n', stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }
+    if (a.includes('show')) return { value: { exitCode: 0, stdout: opts.head ?? 'old rule', stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }
+    return { value: { exitCode: 1, stdout: '', stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }
   })
   on('session.start', (_: any, e: any) => ({ cwd: e.cwd }))
   on('ui.toast', () => ({ value: undefined }))
@@ -144,8 +144,8 @@ test('settings drift in a second root reaches the model', async ($, on) => {
   on('fs.stat', () => ({ value: { kind: 'file', size: 1, mtimeMs: 1, isLink: false } }))
   on('process.run', (_: any, e: any) => {
     const a = e.argv.join(' ')
-    if (a.includes('ls-files')) return { value: { exitCode: 0, stdout: a.includes(second) ? 'identity.json\n' : '', stderr: '' } }
-    return { value: { exitCode: 1, stdout: '', stderr: '' } }
+    if (a.includes('ls-files')) return { value: { exitCode: 0, stdout: a.includes(second) ? 'identity.json\n' : '', stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }
+    return { value: { exitCode: 1, stdout: '', stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }
   })
   on('session.start', (_: any, e: any) => ({ cwd: e.cwd }))
   on('ui.toast', () => ({ value: undefined }))

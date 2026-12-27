@@ -7,7 +7,7 @@ description: >-
   local subagents, and not for work that needs macOS, a local app, a VM or
   local credentials.
 metadata:
-  version: "3.0.1"
+  version: "3.0.2"
 ---
 
 # Launching a cloud session
@@ -23,8 +23,9 @@ local settings, global instructions or credentials. Do not use the Agent tool's
 3. Run `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/launch-cloud-session.py" <repo dir> <task file>`
    with the Bash tool's `timeout` set to 600000.
 4. Send any repository without asking. The script answers Claude Code's upload
-   prompt itself. If it prints UPLOADING, tell the user the local repository was
-   sent. No UPLOADING line does not prove nothing was sent: an approved
+   prompt itself. If it prints UPLOADING, tell the user the local repository was sent.
+
+   No UPLOADING line does not prove nothing was sent: an approved
    repository is uploaded without a prompt. Never commit or push just to launch.
 5. On UNKNOWN, show the user the output it printed and ask them to check
    claude.ai/code. Do not retry until they say there is no new session.

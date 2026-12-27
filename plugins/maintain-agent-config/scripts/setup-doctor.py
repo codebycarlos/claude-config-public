@@ -1037,9 +1037,10 @@ def app_marketplaces():
 def name_problems(kind, name, where):
     words = [w for w in name.split("-") if w]
     out = []
-    if not 2 <= len(words) <= 5:
-        out.append(f"{where}: {kind} name '{name}' has {len(words)} words, it needs two to five")
-    if words and all(w in GENERIC_WORDS for w in words):
+    fewest = 2 if kind == "plugin" else 1  # a skill is always shown with its plugin's name in front
+    if not fewest <= len(words) <= 5:
+        out.append(f"{where}: {kind} name '{name}' has {len(words)} words, it needs {fewest} to 5")
+    if words and all(w in GENERIC_WORDS for w in words) and (kind == "plugin" or len(words) > 1):
         out.append(f"{where}: {kind} name '{name}' is only generic words")
     if RESERVED_WORDS & set(words) and not ("claude" in words and CONFIG_WORDS & set(words)):
         out.append(f"{where}: {kind} name '{name}' holds the word claude or anthropic")
@@ -1060,7 +1061,7 @@ def description_length(ctx):
     return problems
 
 
-@check("hooks", "plugin and skill names have two to five words and no generic or reserved word")
+@check("hooks", "plugin names have two to five words, skill names up to five, and none is generic or reserved")
 def name_rules(ctx):
     problems = []
     skipped = app_owned_markets()
@@ -1140,6 +1141,7 @@ def instruction_files_clean(ctx):
 # identity file itself, the writing samples and the index naming his accounts,
 # settings.json and the READMEs, whose home paths are literal, and daemons/,
 # whose labels are registered with launchd and whose root script cannot use ~.
+# A .pin.json holds the address of a public repo a vendored copy came from.
 NAME_EXEMPT = (
     "mac-settings/",
     "identity.json",
@@ -1151,6 +1153,7 @@ NAME_EXEMPT = (
     "settings.example.json",
     "writing-samples/",
     "slopcheck-sample",
+    ".pin.json",
 )
 
 

@@ -72,23 +72,25 @@ async function setup($: any, on: any, world: World = {}) {
           exitCode: world.helperExit ?? 0,
           stdout: JSON.stringify({ problem: phrase ? input.label + ' has a slopcheck hit: filler, "delve". Instead: say the thing.' : null, digests: [fake(input.raw), fake(input.stampText)] }),
           stderr: '',
+          isStdoutTruncated: false,
+          isStderrTruncated: false,
         },
       }
     }
     if (argv[0] === 'git') {
-      return { value: { exitCode: 0, stdout: (world.toplevel ?? '/Users/x/Code/example') + '\n', stderr: '' } }
+      return { value: { exitCode: 0, stdout: (world.toplevel ?? '/Users/x/Code/example') + '\n', stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }
     }
     if (argv[0] === 'gh') {
-      return { value: { exitCode: 0, stdout: world.liveBody ?? '', stderr: '' } }
+      return { value: { exitCode: 0, stdout: world.liveBody ?? '', stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }
     }
     if (argv[2] === '-c') {
-      return { value: { exitCode: world.probeExit ?? 0, stdout: world.probeOut ?? '', stderr: world.probeExit ? 'boom' : '' } }
+      return { value: { exitCode: world.probeExit ?? 0, stdout: world.probeOut ?? '', stderr: world.probeExit ? 'boom' : '', isStdoutTruncated: false, isStderrTruncated: false } }
     }
     if (argv.some(part => part.endsWith('slopcheck.py'))) {
-      return { value: { exitCode: 1, stdout: 'line 1: a hit', stderr: '' } }
+      return { value: { exitCode: 1, stdout: 'line 1: a hit', stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }
     }
 
-    return { value: { exitCode: 0, stdout: 'Flesch 61', stderr: '' } }
+    return { value: { exitCode: 0, stdout: 'Flesch 61', stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }
   })
   on('tool.call', (_: any, e: any) => {
     if (e.tool === 'mcp__fence-work-by-domain__policy' && world.noPolicy) {

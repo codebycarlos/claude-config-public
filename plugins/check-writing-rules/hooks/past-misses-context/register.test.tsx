@@ -8,7 +8,7 @@ function host(on: any, runs: any[][]) {
   on('process.run', (_: any, e: any) => {
     runs.push(e.argv)
     const stdout = e.argv.includes('repeats') ? REPEATS : ''
-    return { value: { exitCode: 0, stdout, stderr: '' } }
+    return { value: { exitCode: 0, stdout, stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }
   })
 }
 

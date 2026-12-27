@@ -334,13 +334,13 @@ def frontmatter_files(root):
 
 
 def model_hits(plugins):
-    """A model named outside models.json, and a frontmatter pin that differs from the plugin's default."""
+    """A model named outside models.json, and a frontmatter pin that models.json does not list."""
     counts = collections.Counter()
     for name, root in plugins.items():
         models = load_models(root)
-        default = (models or {}).get("default")
+        listed = {(models or {}).get("default"), *(models or {}).get("aliases", [])}
         for path, value in frontmatter_files(root):
-            if value is not None and value != default:
+            if value is not None and value not in listed:
                 counts[("model-pin", name, "", str(path.relative_to(root)))] += 1
         for path in walk_files(root):
             if path.name == "models.json" or path.suffix not in COPY_EXT or MODEL_SKIP_PARTS & set(path.parts):
@@ -429,7 +429,7 @@ def graph_problems(plugins):
     return problems
 
 
-def collect(plugin_dirs, allowed=frozenset(), ignore=frozenset(), exempt=(), ranks=None, generic=frozenset()):
+def collect(plugin_dirs, allowed=frozenset(), ignore=frozenset(), exempt=(), ranks=None, generic=frozenset(), optional=()):
     plugins = find_plugins(plugin_dirs, ignore)
     counts = collections.Counter()
     for found in (name_hits(plugins), copied_files(plugins), classic_hooks(plugins, allowed), model_hits(plugins)):
@@ -444,7 +444,7 @@ def collect(plugin_dirs, allowed=frozenset(), ignore=frozenset(), exempt=(), ran
             continue
         if rule == "copied-file" or rule in LAYER_RULES:
             continue
-        if b in declared.get(a, ()):
+        if b in declared.get(a, ()) or (a, b) in optional:
             del counts[key]
     return plugins, counts
 
@@ -483,6 +483,15 @@ def load_exempt(path):
     return {(e["plugin"], e["file"]): e["reason"] for e in data.get("exempt_paths", []) if e.get("reason")}
 
 
+def load_optional(path):
+    """(plugin, other) -> reason: a plugin that works with another when it is installed and runs without it."""
+    try:
+        data = json.loads(Path(path).read_text(encoding="utf-8"))
+    except (OSError, ValueError, TypeError):
+        return {}
+    return {(e["plugin"], e["uses"]): e["reason"] for e in data.get("optional_dependencies", []) if e.get("reason")}
+
+
 def hook_scripts(plugin_dir):
     try:
         data = json.loads((plugin_dir / "hooks" / "hooks.json").read_text(encoding="utf-8"))
@@ -508,6 +517,9 @@ def unused_allow_entries(allow_path, plugin_dirs):
         root = plugins.get(entry.get("plugin"))
         if root is None or not (root / str(entry.get("file"))).is_file():
             notices.append(f"allow-unused: allow entry matches nothing, remove it: exempt_paths {entry.get('plugin')} {entry.get('file')}")
+    for entry in data.get("optional_dependencies", []):
+        if entry.get("plugin") not in plugins or entry.get("uses") not in plugins:
+            notices.append(f"allow-unused: allow entry matches nothing, remove it: optional_dependencies {entry.get('plugin')} {entry.get('uses')}")
     for entry in data.get("ignore_plugins", []):
         if entry.get("plugin") not in plugins:
             notices.append(f"allow-unused: allow entry matches nothing, remove it: ignore_plugins {entry.get('plugin')}")
@@ -535,11 +547,12 @@ def lint(plugin_dirs, baseline_path, allow_path=None, layers_path=None):
     allowed = load_allowed(allow_path) if allow_path else frozenset()
     ignore = load_ignored(allow_path) if allow_path else frozenset()
     exempt = load_exempt(allow_path) if allow_path else {}
+    optional = load_optional(allow_path) if allow_path else {}
     ranks = load_layers(layers_path) if layers_path else None
     if layers_path and ranks is None:
         return [f"the layers file {layers_path} cannot be read"], []
     generic = load_generic(allow_path) if allow_path else frozenset()
-    plugins, counts = collect(plugin_dirs, allowed, ignore, exempt, ranks, generic)
+    plugins, counts = collect(plugin_dirs, allowed, ignore, exempt, ranks, generic, optional)
     baseline = load_baseline(baseline_path)
     failures = duplicate_names(plugin_dirs, ignore) + list(graph_problems(plugins))
     if ranks:
@@ -552,6 +565,7 @@ def lint(plugin_dirs, baseline_path, allow_path=None, layers_path=None):
             target = f" -> {b}" if b else ""
             failures.append(f"{rule}: {a}{target} in {rel} ({n} now, {baseline.get(key, 0)} allowed)")
     notices = [f"exempt, declared: {plugin} {rel}: {reason}" for (plugin, rel), reason in sorted(exempt.items())]
+    notices += [f"optional, declared: {plugin} uses {other}: {reason}" for (plugin, other), reason in sorted(optional.items())]
     failures += unused_allow_entries(allow_path, plugin_dirs) if allow_path else []
     notices += [f"baseline entry gone, remove it: {k[0]} {k[1]} {k[2]} {k[3]}" for k in sorted(baseline) if counts.get(k, 0) < baseline[k]]
     return failures, notices
@@ -569,9 +583,10 @@ def main():
         allowed = load_allowed(args.allow) if args.allow else frozenset()
         ignore = load_ignored(args.allow) if args.allow else frozenset()
         exempt = load_exempt(args.allow) if args.allow else {}
+        optional = load_optional(args.allow) if args.allow else {}
         ranks = load_layers(args.layers) if args.layers else None
         generic = load_generic(args.allow) if args.allow else frozenset()
-        _plugins, counts = collect(args.plugins, allowed, ignore, exempt, ranks, generic)
+        _plugins, counts = collect(args.plugins, allowed, ignore, exempt, ranks, generic, optional)
         old = load_baseline(args.baseline)
         if old is None:
             print(f"refusing to write: {args.baseline} exists and cannot be read")

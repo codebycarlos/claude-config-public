@@ -23,12 +23,16 @@ def check(label, got, want):
         print(f"FAIL {label}: got {got!r}, want {want!r}")
 
 
-def flagged(name):
-    return bool(doctor.name_problems("skill", name, "x"))
+def flagged(name, kind="plugin"):
+    return bool(doctor.name_problems(kind, name, "x"))
 
 
 check("two words pass", flagged("read-widgets"), False)
 check("one word fails", flagged("widgets"), True)
+check("a one-word skill passes", flagged("widgets", "skill"), False)
+check("a one-word generic skill passes", flagged("review", "skill"), False)
+check("a skill of only generic words fails", flagged("manage-files", "skill"), True)
+check("a six-word skill fails", flagged("a-b-c-d-e-f", "skill"), True)
 check("six words fail", flagged("a-b-c-d-e-f"), True)
 check("only generic words fail", flagged("manage-files"), True)
 check("a generic word beside a specific one passes", flagged("manage-sample-widgets"), False)

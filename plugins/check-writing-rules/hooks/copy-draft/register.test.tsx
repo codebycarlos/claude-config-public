@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 
-const ok = (stdout = '', exitCode = 0, stderr = '') => ({ value: { exitCode, stdout, stderr } })
+const ok = (stdout = '', exitCode = 0, stderr = '') => ({ value: { exitCode, stdout, stderr, isStdoutTruncated: false, isStderrTruncated: false } })
 
 
 const chat = (draftReply: string) => [
