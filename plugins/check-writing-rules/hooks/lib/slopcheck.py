@@ -970,18 +970,18 @@ def prefix_alternation(prefixes):
 
 PREFIX_ALTERNATION = prefix_alternation(TICKET_PREFIXES)
 KEY = r"(?:" + PREFIX_ALTERNATION + r")-\d+"
-# The key on its own, or wrapped as a markdown link: [TT-000](url).
+# The key on its own, or wrapped as a markdown link: [AB-000](url).
 LINKED = r"\[?(" + KEY + r")\]?(?:\([^)\s]*\))?"
 # A title following the key does the naming, in any of the shapes the author
-# uses: "TT-000: the login timeout", the appositive "TT-000, the login
-# timeout on slow connections", and the trailing gloss "TT-000 (login timeout).
-# The parenthetical has to hold at least two words, so "(TT-000)" alone and a
+# uses: "AB-000: the login timeout", the appositive "AB-000, the login
+# timeout on slow connections", and the trailing gloss "AB-000 (login timeout).
+# The parenthetical has to hold at least two words, so "(AB-000)" alone and a
 # bare markdown target do not count.
 TITLED = r"(?!\s*[:,]\s*\S)(?!\s*\((?![^)]*\)\s*\()[^)]*\s[^)]*\))"
 CLAUSE_START = r"(?:^|(?<=[.!?;])\s|^\s*[-*+]\s|^\s*\d+[.)]\s)"
 
 # A key standing as the subject of its own sentence, with nothing saying which
-# ticket it is: "TT-000 keeps the dashes", "TT-001 is on Low now."
+# ticket it is: "AB-000 keeps the dashes", "AB-001 is on Low now."
 VERBS = (
     r"is|was|are|were|has|have|had|keeps?|kept|needs?|covers?|covered|"
     r"reproduces?|affects?|fixes?|fixed|goes|went|sits?|sat|carries|carried|"
@@ -994,10 +994,10 @@ SUBJECT = re.compile(
 )
 
 # A key hanging off a relational cue that carries no description of its own,
-# with any run of further keys chained onto it: "linked to TT-000 and TT-001",
-# "see TT-002", "refs TT-003". A preposition alone is not a cue, because the
+# with any run of further keys chained onto it: "linked to AB-000 and AB-001",
+# "see AB-002", "refs AB-003". A preposition alone is not a cue, because the
 # noun phrase in front of it is usually doing the naming: "the login timeout
-# work on TT-000", "the clean-up from TT-001".
+# work on AB-000", "the clean-up from AB-001".
 RELATIONAL = (
     r"(?:linked|relates?|related|refs?|references?|see|sees|fixes|fixed|closes?|"
     r"closed|blocks?|blocked|duplicates?|addresses|reverts?|per|via|cf)"
@@ -1011,19 +1011,19 @@ DANGLING = re.compile(
 KEY_ANYWHERE = re.compile(KEY, re.IGNORECASE)
 
 LABEL = "ticket key with no title"
-FIX = ('one shape only: the key, a colon, then the title. "TT-000: the login '
+FIX = ('one shape only: the key, a colon, then the title. "AB-000: the login '
        'times out on slow connections", and inside the link where markdown '
-       'renders: "[TT-000: the login times out on slow connections](url)". A '
+       'renders: "[AB-000: the login times out on slow connections](url)". A '
        "bare key means nothing to a reader switching between a dozen of them.")
 
 # The one accepted shape: identifier, colon, then a title of at least two
-# words. Anything else is bare, including the appositive "TT-000, the login
-# timeout" and the trailing gloss "TT-000 (login timeout)", so that one form
+# words. Anything else is bare, including the appositive "AB-000, the login
+# timeout" and the trailing gloss "AB-000 (login timeout)", so that one form
 # holds everywhere and a reader always knows where to look for the name.
 # A stack marker between the key and the colon is still the accepted shape:
 # "LAB-000 (1/7): connect the popover to the header".
 TITLE_AFTER = re.compile(r"(?:[ \t]*\([^)]{1,12}\))?[ \t]*:[ \t]+\S+[ \t]+\S")
-# Case-sensitive, so a lowercase branch name such as tt-000-login-timeout is
+# Case-sensitive, so a lowercase branch name such as ab-000-login-timeout is
 # never mistaken for a key. The lookarounds keep a key inside a longer slug or
 # a URL path out of it too.
 STRICT_KEY = re.compile(r"(?<![\w-])(?:" + PREFIX_ALTERNATION + r")-\d+(?![\w-])")

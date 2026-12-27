@@ -31,7 +31,7 @@ export async function git(host: Host, dir: string, ...args: string[]) {
   return out.exitCode === 0 ? out.stdout.trim() : null
 }
 
-async function currentBranch(host: Host, dir: string) {
+export async function currentBranch(host: Host, dir: string) {
   return git(host, dir, 'symbolic-ref', '--short', '-q', 'HEAD')
 }
 

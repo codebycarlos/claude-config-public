@@ -9,6 +9,7 @@ import { bashWrites, mcpWrite, verdict } from './guard'
 import type { Io } from './guard'
 import { hints } from './hints'
 import { readOwnership, readPolicy } from './policy'
+import { readForeignTerms } from './terms'
 import { dirname, basename, isAbs, join, normpath } from './posix'
 
 type Engine = any
@@ -184,6 +185,15 @@ const OWNS_SPEC = {
   isDeferred: false,
 }
 
+export const TERMS_TOOL = 'mcp__fence-work-by-domain__foreign_terms'
+
+const TERMS_SPEC = {
+  name: 'foreign_terms',
+  description: "The words that stay out of a repo (owner/name): one case-insensitive pattern for each declared domain that does not own it, as JSON: {domains: [{name, pattern}], problems}.",
+  inputSchema: { type: 'object', properties: { repo: { type: 'string' } }, required: ['repo'] },
+  isDeferred: false,
+}
+
 export function domainGuard(on: Parameters<Register>[0]): void {
   // The call runs and the warning rides on its result. A call a plugin issues (`$.tool.call`) shows
   // its issuer no context, so a crossing one is refused outright.
@@ -205,8 +215,10 @@ export function domainGuard(on: Parameters<Register>[0]): void {
   on('session.start', (async ($: Engine, e: Record<string, unknown>, next: any) => {
     await $.tool.register(POLICY_SPEC)
     await $.tool.register(OWNS_SPEC)
+    await $.tool.register(TERMS_SPEC)
     return next(e)
   }) as never)
   on('tool.run', { tool: POLICY_TOOL } as never, (async ($: Engine) => ({ result: JSON.stringify(await readPolicy($)) })) as never).catch((async () => ({ result: '{}' })) as never)
   on('tool.run', { tool: OWNS_TOOL } as never, (async ($: Engine, e: Record<string, unknown>) => ({ result: JSON.stringify(await readOwnership($, String(e.plugin ?? ''))) })) as never).catch((async () => ({ result: '{"declared":false,"owned":false}' })) as never)
+  on('tool.run', { tool: TERMS_TOOL } as never, (async ($: Engine, e: Record<string, unknown>) => ({ result: JSON.stringify(await readForeignTerms($, String(e.repo ?? ''))) })) as never).catch((async () => ({ result: '{"domains":[],"problems":["the declarations could not be read"]}' })) as never)
 }

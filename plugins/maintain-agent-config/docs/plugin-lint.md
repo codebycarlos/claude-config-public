@@ -41,6 +41,8 @@ With `--layers`, the lint also holds the [layer rule](architecture.md): nothing 
 
 A dependency counts when it sits in a plugin's `plugin.json` or in its entry in `marketplace.json`. Fix `layer-outward` by moving the shared part inward or dropping the dependency. Fix `layer-name` by removing the name. Without `--layers` none of these run.
 
+A one-word skill or agent name can also be an ordinary English word, such as `garden`. When the word is in `scripts/everyday-words.txt`, `layer-name` counts it only where it is written as a name: in backticks, as `/garden`, as `plugin:garden`, as a `skills/` or `agents/` path, or next to the word "skill". Every other name counts wherever it appears as a whole word, one-word names included.
+
 ## The baseline
 
 The baseline lists violations that already exist. Only an entry beyond the baseline fails, and the
@@ -56,6 +58,6 @@ when the file cannot be read.
 | `classic_hooks` | Command hooks that must stay, each with a reason |
 | `ignore_plugins` | Plugins the lint skips |
 | `exempt_paths` | Files that may name a plugin, each with a reason, such as a table that documents where plugins live |
-| `generic_names` | Skill and agent names that are everyday words, which `layer-name` leaves alone |
+| `generic_names` | Skill and agent names that `layer-name` leaves alone altogether |
 
 An entry that matches nothing, because its plugin, script or file is gone, fails with `allow-unused`, so a stale entry cannot stay. Prefer removing the name to adding an exemption.

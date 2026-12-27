@@ -11,6 +11,7 @@ A switch is an environment variable that lifts one guard for the session. Each r
 | `CLAUDE_ALLOW_BRANCH_SWITCH=1` | Lets a branch switch run with uncommitted work in the checkout |
 | `CLAUDE_ALLOW_REPO_GIT_IDENTITY=1` | Lets a command write the repo's git identity |
 | `CLAUDE_ALLOW_UNCHECKED_HASH=1`, `CLAUDE_ALLOW_EMPTYING_PUSH=1`, `CLAUDE_ALLOW_STRANDING_PUSH=1`, `CLAUDE_ALLOW_LEAKING_PUSH=1` | Lifts the matching push check |
+| `CLAUDE_ALLOW_PRODUCT_NAMES=1` | Lets a push put another domain's product name into a public setup repo. It works in front of the command too |
 | `CLAUDE_SKIP_ESLINT_PUSH_GUARD=1` | Skips the lint run before a push |
 | `CLAUDE_SKIP_WHY_THIS_CHANGE=1` | Skips the whitespace and move-only report before a push |
 | `CLAUDE_ATTRIBUTION_PEOPLE` | Comma-separated names whose reported positions on a pull request need a link and a quote. Empty by default |

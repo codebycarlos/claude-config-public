@@ -52,7 +52,7 @@ test('a forbidden command warns with the reason in the domain, from a session st
 test('a forbidden command outside the domain, or a command that does not match, says nothing', async () => {
   const d = declaration('quiet', { forbidden_commands: [{ pattern: '\\bgit\\s+push\\b[^;&|]*\\bmain\\b', reason: REASON }] })
   expect(await run([d], 'Bash', { command: 'git push origin main' }, OTHER, OTHER)).toEqual([])
-  expect(await run([d], 'Bash', { command: 'git push origin hey-1-branch' }, ACME, ACME)).toEqual([])
+  expect(await run([d], 'Bash', { command: 'git push origin dev-1-branch' }, ACME, ACME)).toEqual([])
   expect(await run([d], 'Edit', { file_path: `${ACME}/a.txt` }, ACME, ACME)).toEqual([])
 })
 

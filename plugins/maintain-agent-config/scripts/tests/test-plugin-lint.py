@@ -239,6 +239,28 @@ with tempfile.TemporaryDirectory() as tmp:
     failures, _ = lint.lint(dirs, baseline, allow_path=generic, layers_path=layers)
     check("a generic name is left alone", [f for f in failures if f.startswith("layer-name")], [])
 
+    for unit in ("garden", "brindle"):
+        (base / "claude-config-top" / "top-one" / "skills" / unit).mkdir()
+        (base / "claude-config-top" / "top-one" / "skills" / unit / "SKILL.md").write_text(f"---\nname: {unit}\n---\n")
+    core_doc = base / "claude-config-core" / "core-one" / "notes.md"
+    core_notes.write_text("x = 1\n")
+    for label, target, text, want in (
+            ("an everyday word used as a word", core_doc, "ask for a garden, then garden it again\n", False),
+            ("an everyday word in a path", core_doc, "see docs/garden/notes\n", False),
+            ("an everyday word in a regex", core_notes, "p = /garden comment|note/\n", False),
+            ("an everyday word in a code path", core_notes, "get('/garden/list')\n", False),
+            ("an everyday name in backticks", core_doc, "run `garden` first\n", True),
+            ("an everyday name as a slash command", core_doc, "type /garden now\n", True),
+            ("an everyday name with its plugin", core_doc, "load top-one:garden\n", True),
+            ("an everyday name called a skill", core_doc, "use the garden skill\n", True),
+            ("an everyday word before the word agent", core_doc, "a garden agent built for that\n", False),
+            ("an everyday name as a skill value in code", core_notes, "skill: 'garden'\n", True),
+            ("a one-word name that is not everyday", core_doc, "then brindle brings it up\n", True)):
+        target.write_text(text)
+        check(f"{label} is {'flagged' if want else 'left alone'}", any(f.startswith("layer-name: core-one") for f in layer_fails()), want)
+        core_doc.write_text("")
+        core_notes.write_text("x = 1\n")
+
     core_notes.write_text(f"path = '{base / 'claude-config-top'}/x'\n")
     check("an absolute path into an outer repo is flagged", any(f.startswith("layer-path: core-one -> claude-config-top") for f in layer_fails()), True)
     core_notes.write_text("x = 1\n")

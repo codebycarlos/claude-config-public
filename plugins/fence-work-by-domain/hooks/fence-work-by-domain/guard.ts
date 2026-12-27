@@ -233,7 +233,7 @@ export async function load(io: Io, data: Record<string, unknown>, others: Other[
   }
 }
 
-function termPattern(terms: unknown): RegExp | null {
+export function termPattern(terms: unknown): RegExp | null {
   const list = (Array.isArray(terms) ? terms : []).filter((t): t is string => typeof t === 'string' && t !== '')
   const pattern = list.map(t => `(?<![A-Za-z0-9])(?:${t})(?![A-Za-z0-9])`).join('|')
   return pattern ? new RegExp(pattern, 'i') : null
@@ -299,7 +299,7 @@ async function remoteSlug(io: Io, path: string): Promise<string | null> {
   return match ? match[1]! : null
 }
 
-function repoIn(slug: string | null, globs: string[]): boolean {
+export function repoIn(slug: string | null, globs: string[]): boolean {
   if (!slug) return false
   return globs.some(r => fnmatch(slug.toLowerCase(), r))
 }

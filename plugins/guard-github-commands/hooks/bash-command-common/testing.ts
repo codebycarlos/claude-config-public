@@ -12,6 +12,7 @@ export type Host = {
   proc?: (argv: readonly string[], cwd: string | undefined) => Proc | undefined
   answer?: string
   policy?: Policy
+  terms?: { domains: { name: string; pattern: string }[]; problems: string[] }
   slop?: (input: Record<string, unknown>) => { result?: string; isError?: boolean; text?: string } | 'missing'
 }
 
@@ -134,6 +135,12 @@ export function arrange($: any, on: any, host: Host = {}) {
         throw new Error('no tool has that name')
       }
       return { result: JSON.stringify(host.policy), text: 'policy' }
+    }
+    if (e.tool === 'mcp__fence-work-by-domain__foreign_terms') {
+      if (!host.terms) {
+        throw new Error('no tool has that name')
+      }
+      return { result: JSON.stringify(host.terms), text: 'terms' }
     }
     if (e.tool === 'mcp__acme-writing__check') {
       slopCalls.push(e as unknown as Record<string, unknown>)

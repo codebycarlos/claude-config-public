@@ -85,6 +85,8 @@ Another installed plugin cannot import the reader, so the plugin also registers 
 
 A plugin that should act only in its own domain calls `mcp__fence-work-by-domain__owns` with `{ "plugin": "name@marketplace" }`. It returns `{"declared": ..., "owned": ...}` as a JSON string: `declared` says some domain lists the plugin in `plugins`, and `owned` says the domain that owns the session's start folder lists it. A plugin that is declared and not owned has no business in this session. One that is not declared, or a missing tool, means no domain claims it, so it acts as before.
 
+A plugin that keeps product names out of a repo calls `mcp__fence-work-by-domain__foreign_terms` with `{ "repo": "owner/name" }`. It returns `{"domains": [{"name": ..., "pattern": ...}], "problems": [...]}` as a JSON string: one case-insensitive pattern for each domain that does not own the repo, and the declarations that could not be read.
+
 ## Guide and forbidden commands
 
 Both keys are optional, and a declaration that sets neither says nothing extra. Both add a note after the call and block nothing.

@@ -2,6 +2,7 @@ import type { Register } from 'claude-code'
 import { loadPolicy } from '../bash-command-common/policy'
 import { splitWords } from '../bash-command-common/shell'
 import { commandOverrides, dirCandidates, isDryRun, isForce, pushTargets, subcommands } from './lib/parse'
+import { productNamePush } from './lib/product-names'
 import { emptyingPush, isOwnRepo, leakingPush, strandingPush, uncheckedStackPush, unknownHash, type Host } from './lib/rules'
 
 type Verdict = { deny: string } | { note: string } | undefined
@@ -35,6 +36,8 @@ export async function decide($: any, command: string): Promise<Verdict> {
           return (await $.env.get('CLAUDE_ALLOW_STRANDING_PUSH')) as string | undefined
         case 'CLAUDE_ALLOW_LEAKING_PUSH':
           return (await $.env.get('CLAUDE_ALLOW_LEAKING_PUSH')) as string | undefined
+        case 'CLAUDE_ALLOW_PRODUCT_NAMES':
+          return (await $.env.get('CLAUDE_ALLOW_PRODUCT_NAMES')) as string | undefined
         case 'CLAUDE_ALLOW_MERGE':
           return (await $.env.get('CLAUDE_ALLOW_MERGE')) as string | undefined
         default:
@@ -127,6 +130,18 @@ export async function decide($: any, command: string): Promise<Verdict> {
     }
   }
 
+  let unscanned: string | undefined
+  if (!(await allowed('CLAUDE_ALLOW_PRODUCT_NAMES'))) {
+    for (const { rest } of pushes) {
+      const [remote, targets] = pushTargets(rest)
+      const outcome = await productNamePush(host, await directory(), remote, targets)
+      if (outcome && 'deny' in outcome) {
+        return outcome
+      }
+      unscanned ??= outcome?.note
+    }
+  }
+
   const mergeRule = merges.length > 0 ? (await loadPolicy(host.callTool)).merge : undefined
   const mergeNeedsOwner = mergeRule?.deny_gh_merge === true ? !(await allowed('CLAUDE_ALLOW_MERGE')) : false
   if (mergeNeedsOwner) {
@@ -143,7 +158,7 @@ export async function decide($: any, command: string): Promise<Verdict> {
     }
   }
 
-  const notes = [stranding, unchecked].filter((note): note is string => Boolean(note))
+  const notes = [stranding, unscanned, unchecked].filter((note): note is string => Boolean(note))
   return notes.length ? { note: notes.join('\n\n') } : undefined
 }
 

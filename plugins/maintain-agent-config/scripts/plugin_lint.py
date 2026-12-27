@@ -29,6 +29,7 @@ COPY_EXT = {".py", ".ts", ".tsx", ".js", ".sh", ".json", ".md"}
 RESERVED_PREFIXES = ("claude-", "anthropic-", "anthropics-", "cc-plugin-")
 MIN_COPY_CHARS = 500
 MODEL_WORD = re.compile(r"(?<![\w-])(sonnet|haiku|opus|fable)(?![\w-])|claude-(?:sonnet|haiku|opus|fable)-[\w.-]+", re.IGNORECASE)
+EVERYDAY_WORDS = Path(__file__).with_name("everyday-words.txt")
 MODEL_SKIP_PARTS = {"writing-samples"}
 FRONTMATTER_MODEL = re.compile(r"^model:[ \t]*(.*?)[ \t]*$", re.MULTILINE)
 
@@ -172,6 +173,30 @@ def unit_names(root):
     return names
 
 
+def everyday_words():
+    """The most common English words, one per line in everyday-words.txt."""
+    return frozenset(EVERYDAY_WORDS.read_text(encoding="utf-8").split())
+
+
+def reference_pattern(word, owners, code):
+    """Matches an everyday word only where it is written as the name of a skill or agent: `word`, /word,
+    plugin:word, skills/word, word@market, "the word skill" or skill: "word". In code a bare /word is a path or a
+    regex, so there it counts only right after a quote and with nothing following it."""
+    name = re.escape(word)
+    plugin = "(?:" + "|".join(re.escape(norm(o)) for o in sorted(owners)) + ")"
+    start, end = r"(?<![\w-])", r"(?![\w-])"
+    forms = [
+        rf"{start}{plugin}[:/](?:skills/|agents/)?{name}{end}",
+        rf"`/?{name}`",
+        rf"{start}(?:skills|agents)/{name}{end}",
+        rf"{start}[\"'*]*/?{name}[\"'*]*\s+skills?{end}",
+        rf"{start}skills?[\"']?\s*[:=]?\s*\[?\s*[\"']{name}[\"']",
+        rf"{start}{name}@[\w-]",
+        rf"[\"'`]/{name}(?![\w/.-])" if code else rf"(?<![\w./~-])/{name}(?![\w/.-])",
+    ]
+    return re.compile("|".join(forms))
+
+
 def marketplace_words(market):
     """A marketplace's own name, and the env or variable names built from its short form (TOP_REPO for claude-config-top)."""
     words = {market}
@@ -207,6 +232,7 @@ def layer_names(plugins, ranks, generic=frozenset()):
     name_of = {root.parent: marketplace_file(root.parent).get("name") for root in plugins.values()}
     bases = {market: base for base, market in name_of.items()}
     skip = {norm(g) for g in generic}
+    common = everyday_words()
     for mine in sorted(m for m in bases if m in ranks):
         outer_markets = [m for m, r in ranks.items() if m != mine and r >= ranks[mine]]
         outer = [n for n, root in plugins.items() if ranks.get(name_of[root.parent], 0) >= ranks[mine] and name_of[root.parent] != mine]
@@ -216,7 +242,10 @@ def layer_names(plugins, ranks, generic=frozenset()):
                 inner_units |= unit_names(root)
         units = set().union(*(unit_names(plugins[n]) for n in outer)) - inner_units if outer else set()
         words = set().union(*(marketplace_words(m) for m in outer_markets)) | set(outer) | units
-        words = {norm(w) for w in words if w} - skip
+        everyday = {u for u in units if norm(u) in common} - set(outer)
+        words = {norm(w) for w in words - everyday if w} - skip
+        owners = {u: [n for n in outer if u in unit_names(plugins[n])] for u in everyday if norm(u) not in skip}
+        references = {code: [(norm(u), reference_pattern(norm(u), names, code)) for u, names in sorted(owners.items())] for code in (True, False)}
         pattern = re.compile(r"(?<![\w-])(" + "|".join(re.escape(w) for w in sorted(words, key=len, reverse=True)) + r")(?![\w-])") if words else None
         folders = {m: path_forms(repo_root(bases[m])) for m in outer_markets if m in bases}
         scans = [(name, root, path, str(path.relative_to(root))) for name, root in plugins.items() if name_of[root.parent] == mine
@@ -228,10 +257,12 @@ def layer_names(plugins, ranks, generic=frozenset()):
                 if pattern:
                     for match in pattern.finditer(norm(line)):
                         counts[("layer-name", owner, match.group(1), rel)] += 1
+                for word, reference in references[path.suffix in CODE_EXT]:
+                    counts[("layer-name", owner, word, rel)] += len(reference.findall(norm(line)))
                 for market, forms in folders.items():
                     if any(form in line for form in forms):
                         counts[("layer-path", owner, market, rel)] += 1
-    return counts
+    return +counts
 
 
 def walk_files(plugin_dir, tests=False):
