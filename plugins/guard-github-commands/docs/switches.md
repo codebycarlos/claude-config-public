@@ -16,6 +16,6 @@ A switch is an environment variable that lifts one guard for the session. Each r
 | `CLAUDE_ATTRIBUTION_PEOPLE` | Comma-separated names whose reported positions on a pull request need a link and a quote. Empty by default |
 | `CLAUDE_ATTRIBUTION_MAP` | Path of a file of `login = Full Name` lines that adds names to that list. Empty by default |
 
-`KILL_ANYWAY=1` is different: it goes in the command itself, and lets that one command close an app, the terminal or a Claude session. The guard reads kills written in the command. It cannot see one inside a script file, or a PID read from a file.
+`KILL_ANYWAY=1` is written in the command itself. It lets that one command close an app, the terminal or a Claude session. The guard reads kills written in the command. It cannot see one inside a script file, or a PID read from a file.
 
 The push guard's cases are in `hooks/git-push-guard/push.test.tsx`.
