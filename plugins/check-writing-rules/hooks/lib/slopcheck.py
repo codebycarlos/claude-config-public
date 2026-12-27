@@ -753,6 +753,17 @@ CONFIRMED = [
     (r"\b(only|just) one \w+ (here|above|below)\b",
      "a count of the document's own contents announced before showing them",
      "show the item; the reader can see how many there are"),
+    (r"\b(?:[2-9]|10|two|three|four|five|six|seven|eight|nine|ten)[\s-]+"
+     r"(?:short|quick|simple|easy|bite-sized)[\s-]+"
+     r"(?:steps?|screens?|slides?|panels?|pages?|cards?)\b|"
+     r"\b(?:tour|guide|walk-?through|onboarding|tutorial|intro(?:duction)?) "
+     r"(?:of|in|with) (?:[2-9]|10|two|three|four|five|six|seven|eight|nine|ten) "
+     r"(?:steps|screens|slides|panels|pages|cards|parts)\b|"
+     r"\b(?:[2-9]|10|two|three|four|five|six|seven|eight|nine|ten)[\s-]"
+     r"(?:step|screen|slide|page|part) "
+     r"(?:tour|guide|walk-?through|onboarding|tutorial|intro(?:duction)?)\b",
+     "a count used to describe a tour, guide or page",
+     'drop the count; say what it is and what it is for: "a tour of the review panel for first-time users"'),
     (r"(?<!to )(?<!or )\b(?:(?:[2-9]|10|two|three|four|five|six|seven|eight|nine|ten)\s+"
      r"(?:[a-z]+\s+)?|(?:the|these|those) (?:one|1)\s+)(?:things|ways|reasons|steps|parts|items|points|places|"
      r"changes|rules|thing|way|reason|step|part|item|point|place|change|rule)\s+"
