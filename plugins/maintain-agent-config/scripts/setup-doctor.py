@@ -391,6 +391,8 @@ def no_backup_files(ctx):
         for path in base.rglob("*"):
             if any(part in ("projects", "run", ".git", "node_modules", "__pycache__") for part in path.relative_to(base).parts):
                 continue
+            if path == ctx.config / "review-settings.json.bak":  # the settings tool keeps the last version on purpose
+                continue
             if path.is_file() and (path.suffix in (".bak", ".orig", ".rej", ".swp") or ".bak-" in path.name or path.name.endswith("~")):
                 problems.append(str(path).replace(str(Path.home()), "~"))
     return problems
