@@ -2,7 +2,8 @@
 
 Global instructions, applied in every project.
 
-This file is an index. It holds no rules of its own: it points at the files that do. Coding and
+This file is an index. Apart from the commit and push rule below, it points at the files that hold
+the rules. Coding and
 working conventions live in each repo and are loaded there.
 
 ## Guides
@@ -39,6 +40,17 @@ saving anything.
 **The `maintain-agent-config` plugin's `SPENDING.md`**: what to check, and what to ask me, before running
 anything that bills me per call. Claude's own token spend is guarded elsewhere; this covers
 everybody else's meter. A session-start hook puts it in context.
+
+## Committing and pushing
+
+This is my standing permission, so it counts as me asking. It replaces the default of waiting to be asked.
+
+- **Commit** in any repo once the work is finished and its checks pass. Don't ask.
+- **Push** without asking only in my personal repos: owned by my own GitHub account, and not work for
+  an employer or a product team. In every other repo, ask before pushing.
+- Never force push or merge on the strength of this, and never push a repo that is public without
+  asking.
+- A repo's own rules on branches, commits and pushes still apply.
 
 ## When two of these disagree
 
