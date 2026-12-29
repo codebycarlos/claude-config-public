@@ -120,6 +120,18 @@ test('a force push of the trunk commit to another branch is refused', async ($, 
   expect(result.deny).toMatch(/points at the trunk commit/)
 })
 
+test('a forced tag push of the trunk commit is not an emptying push', async ($, on) => {
+  const { bash } = arrange($, on, { policy: STRICT_POLICY,
+    proc: world({
+      ...trunkAnswers,
+      'rev-parse --verify --quiet refs/tags/v1': TRUNK,
+      'rev-parse --symbolic-full-name refs/tags/v1': 'refs/tags/v1',
+    }),
+    cwd: ROOT,
+  })
+  expect(verdict(await bash('git push -f origin refs/tags/v1'))).toBe('allow')
+})
+
 test('a plain push of the trunk commit is not an emptying push', async ($, on) => {
   const { bash } = arrange($, on, { policy: STRICT_POLICY,
     proc: world({ ...trunkAnswers, 'rev-parse --verify --quiet feature': TRUNK }),

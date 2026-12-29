@@ -105,6 +105,10 @@ export async function emptyingPush(host: Host, dir: string, remote: string, targ
     if (!tip) {
       continue
     }
+    const full = await git(host, dir, 'rev-parse', '--symbolic-full-name', local)
+    if (branch.startsWith('refs/tags/') || (full?.startsWith('refs/tags/') && full.endsWith(`/${branch}`))) {
+      continue
+    }
     const emptiesBranch = trunkTips.has(tip) ? !TRUNKS.includes(branch) : false
     if (emptiesBranch) {
       return `'${local}' points at the trunk commit ${tip.slice(0, 10)}, so this push would leave ${remote}/${branch} with nothing of its own and GitHub would mark its pull request merged. A \`git branch -f\` with an empty start point does exactly this. Check the commit you meant and point the branch at it first.`
