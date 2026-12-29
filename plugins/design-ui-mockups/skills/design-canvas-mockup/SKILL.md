@@ -3,16 +3,29 @@ name: design-canvas-mockup
 description: >-
   Mocks up a feature on a Claude Design canvas until the user approves every
   screen, writes a plan holding every technical decision, then hands the build
-  to a smaller model. Use when asked to mock up a feature or screens, design
-  something before building it, or iterate on a design with Claude.
+  to a smaller model. Use whenever asked for a design mock, a mock-up or visual
+  mocks of any size, including a small change to one control, to mock up a
+  feature or screens, design something before building it, or iterate on a
+  design with Claude. Mocks go on the canvas, not as rendered screenshots.
 metadata:
-  version: "4.1.2"
+  version: "4.2.0"
 ---
 
 # Claude mockup
 
 A change to a mockup needs seconds, but a change to a real build needs minutes of fixing.
 Make every visual decision on the canvas first, and build once.
+
+## Canvas, not screenshots
+
+A design mock is a Design canvas, even for one small control. Don't mock it by patching a
+copy of the real code and rendering images, unless the user asks for images.
+
+The reason is speed. In a side-by-side test of one small control (one run each), the canvas
+took 40 seconds against 66 for rendered images, and a tweak took 13 seconds against 89.
+Tokens were about the same. Mocks go through many rounds, so the tweak time matters most.
+
+Render from the real code only to check the approved design once it is built.
 
 ## 1. Mock up
 
