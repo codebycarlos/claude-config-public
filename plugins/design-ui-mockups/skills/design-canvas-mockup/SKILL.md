@@ -6,9 +6,9 @@ description: >-
   to a smaller model. Use whenever asked for a design mock, a mock-up or visual
   mocks of any size, including a small change to one control, to mock up a
   feature or screens, design something before building it, or iterate on a
-  design with Claude. Mocks go on the canvas, not as rendered screenshots.
+  design with Claude. Every mock is built as a canvas, not as screenshots.
 metadata:
-  version: "4.2.0"
+  version: "4.2.1"
 ---
 
 # Claude mockup
@@ -21,9 +21,14 @@ Make every visual decision on the canvas first, and build once.
 A design mock is a Design canvas, even for one small control. Don't mock it by patching a
 copy of the real code and rendering images, unless the user asks for images.
 
-The reason is speed. In a side-by-side test of one small control (one run each), the canvas
-took 40 seconds against 66 for rendered images, and a tweak took 13 seconds against 89.
-Tokens were about the same. Mocks go through many rounds, so the tweak time matters most.
+The reason is speed. One side-by-side test mocked one small control, once each way:
+
+| Step | Canvas | Rendered images |
+|---|---|---|
+| First mock | 40 seconds | 66 seconds |
+| One tweak | 13 seconds | 89 seconds |
+
+Both used about the same number of tokens. A mock goes through many rounds of tweaks.
 
 Render from the real code only to check the approved design once it is built.
 
