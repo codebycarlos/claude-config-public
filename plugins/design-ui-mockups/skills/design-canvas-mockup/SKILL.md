@@ -9,7 +9,7 @@ description: >-
   design with Claude. Mocks are canvases, not screenshots; an interactive demo that hinges on
   hover or text selection can be an HTML file.
 metadata:
-  version: "4.3.1"
+  version: "4.3.2"
 ---
 
 # Claude mockup
@@ -37,7 +37,9 @@ Render from the real code only to check the approved design once it is built.
 
 You can only judge some ideas by using them: hover effects, selecting text, a popup that
 follows the pointer. For those, build a self-contained interactive HTML file in
-`~/Downloads/<topic>/`. Say that you chose HTML and why. Put the same choice in the brief
+`~/Downloads/<topic>/`.
+
+Say that you chose HTML and why. Put the same choice in the brief
 of any agent asked to mock. Layout, states and side-by-side options stay on the canvas.
 
 ## 1. Mock up
