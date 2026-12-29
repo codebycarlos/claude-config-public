@@ -1,6 +1,6 @@
 # design-ui-mockups
 
-Two skills for design work and a guard for what the work puts on your screen. One skill mocks up a
+Two skills for design work a guard for what the work puts on your screen, and a warning for mock briefs. One skill mocks up a
 feature on a design canvas until you approve every screen, then hands a written plan to a smaller
 model to build. The other matches a Figma animation in code by fitting your screen recording.
 
@@ -11,6 +11,7 @@ model to build. The other matches a Figma animation in code by fitting your scre
 | Skill | `design-canvas-mockup` | Mock up, plan, then build, with your approval between steps |
 | Skill | `match-figma-motion` | Rebuild a Figma prototype animation from your screen recording |
 | Mod | screen guard | Warns when something opens on your screen, and refuses code that forces a window in front of your apps |
+| Mod | mock brief warning | Warns, once per compaction, when an agent is briefed to mock before the mock-up skill is loaded |
 
 ## Install
 

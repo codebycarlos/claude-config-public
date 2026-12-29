@@ -1,7 +1,7 @@
 {
   "name": "design-ui-mockups",
-  "version": "1.10.2",
-  "description": "UI and design work: Figma mockups and motion matching, and the screen guard",
+  "version": "1.11.0",
+  "description": "UI and design work: Figma mockups and motion matching, the screen guard and a mock brief warning",
   "author": {
     "name": "claude-config-public"
   },
