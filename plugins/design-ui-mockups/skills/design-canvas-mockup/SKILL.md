@@ -6,9 +6,10 @@ description: >-
   to a smaller model. Use whenever asked for a design mock, a mock-up or visual
   mocks of any size, including a small change to one control, to mock up a
   feature or screens, design something before building it, or iterate on a
-  design with Claude. Every mock is built as a canvas, not as screenshots.
+  design with Claude. Mocks are canvases, not screenshots; an interactive demo that hinges on
+  hover or text selection can be an HTML file.
 metadata:
-  version: "4.2.1"
+  version: "4.3.0"
 ---
 
 # Claude mockup
@@ -31,6 +32,13 @@ The reason is speed. One side-by-side test mocked one small control, once each w
 Both used about the same number of tokens. A mock goes through many rounds of tweaks.
 
 Render from the real code only to check the approved design once it is built.
+
+## When an HTML mock fits better
+
+Some ideas can only be judged by using them: hover effects, selecting text, a popup that
+follows the pointer. For those, build a self-contained interactive HTML file in
+`~/Downloads/<topic>/`, and say that you chose HTML and why. This also goes into the brief
+of any agent asked to mock. Layout, states and side-by-side options stay on the canvas.
 
 ## 1. Mock up
 
