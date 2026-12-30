@@ -14,6 +14,7 @@ Claude Code plugins for writing like a colleague, following git and ticket conve
 | [`override-plugin-instructions`](plugins/override-plugin-instructions/README.md) | Your own instructions for a skill or agent in another plugin, without forking it |
 | [`fence-work-by-domain`](plugins/fence-work-by-domain/README.md) | Keeps a session's writes inside the domain it started in |
 | [`open-diffs-in-zed`](plugins/open-diffs-in-zed/README.md) | Opens a diff or a file in Zed |
+| [`read-x-posts`](plugins/read-x-posts/README.md) | Reads an X post or thread from its link |
 | [`launch-cloud-sessions`](plugins/launch-cloud-sessions/README.md) | Sends a task to a cloud session and reads the answer back |
 | [`hide-routine-tool-rows`](plugins/hide-routine-tool-rows/README.md) | Hides routine tool rows in the transcript |
 | [`wrap-typescript-language-server`](plugins/wrap-typescript-language-server/README.md) | Caps the Node heap of the TypeScript language server |

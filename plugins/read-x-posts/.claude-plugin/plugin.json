@@ -1,0 +1,8 @@
+{
+  "name": "read-x-posts",
+  "version": "1.0.0",
+  "description": "Read an X (Twitter) post or thread from its link, with its pictures, through FxTwitter's public API. No sign-in or key",
+  "author": {
+    "name": "claude-config-public"
+  }
+}

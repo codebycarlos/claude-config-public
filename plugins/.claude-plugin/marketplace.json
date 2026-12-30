@@ -35,6 +35,11 @@
       "description": "Open diffs and files in Zed: the open-in-zed skill and the open-zed-diff tool that builds the trees a git range needs"
     },
     {
+      "name": "read-x-posts",
+      "source": "./read-x-posts",
+      "description": "Read an X post or thread from its link, with its pictures, without signing in"
+    },
+    {
       "name": "hide-routine-tool-rows",
       "source": "./hide-routine-tool-rows",
       "description": "Quiet transcript display: hides routine tool rows so the transcript shows what matters"
